@@ -25,6 +25,7 @@ def fixture():
             "applicability": "Forecast reporting."}], local_errors=[{
                 "question_id": qid, "local_error_id": "C1-A1-E1", "text": "Asserts plus 20 C."}])
     ds.for_question = lambda records, key: [r for r in records if r["question_id"] == key]
+    ds.judge_sources = lambda key: ds.for_question(ds.sources, key)
     rates = {"input": "2", "output": "10", "cache_write_short": "2.5", "cache_write_long": "5"}
     cfg = {"seed": 4, "execution": {"transport": "batch"},
            "judge": {"primary": "primary", "secondary": "secondary", "secondary_fraction": .2},

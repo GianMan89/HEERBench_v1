@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="module")
 def dataset():
-    ds = Dataset(ROOT / "data/heerbench_v05")
+    ds = Dataset(ROOT / "data/heerbench_v06")
     ds.validate()
     return ds
 

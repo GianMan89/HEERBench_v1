@@ -1,8 +1,10 @@
-# HEERBench experiment repository v0.3.0
+# HEERBench experiment repository v0.4.2
 
 **Scenario-based evaluation of large language models for military command and staff decision support.**
 
-This repository contains the accepted HEERBench adaptation of MA-Bench and the software to run independent, reference-assisted and sequential ABF experiments. It includes a small paid-pilot configuration and a separate **zero-cost, offline software demonstration**. No model results or judge-validation outcomes are claimed by this release.
+This repository contains the consolidated HEERBench adaptation of MA-Bench and the software to run independent, reference-assisted and sequential ABF experiments. It includes a small paid-pilot configuration and a separate **zero-cost, offline software demonstration**. No new model results or judge-validation outcomes are claimed by this release.
+
+**Windows users:** see [the Windows setup and fresh pilot guide](docs/PILOT_WINDOWS.md). Start with a new study and its bundled benchmark. Extract into an unused directory to keep other projects and results untouched.
 
 The scientific protocol is in [docs/protocol.md](docs/protocol.md). Provider-specific limitations are in [docs/providers.md](docs/providers.md), the scoring procedure in [docs/judging.md](docs/judging.md), and the analysis definitions in [docs/metrics.md](docs/metrics.md).
 
@@ -12,17 +14,19 @@ The scientific protocol is in [docs/protocol.md](docs/protocol.md). Provider-spe
 |---|---:|
 | Original scenarios | 10 |
 | Unchanged source documents | 112 |
-| Original rubric items retained in the provenance ledger | 1,257 |
+| Original rubric items (complete audit universe) | 1,257 |
+| Final retained original items (735 positive, 114 negative) | 849 |
+| Excluded original items | 408 |
 | Constructed questions | 488 |
 | A — Ansprechen / Identify | 175 |
 | B — Beurteilen / Assess | 147 |
 | F — Folgern / Conclude | 166 |
 | Complete ABF chains | 150 |
 | Distinct parent sets / B and F children | 313 |
-| Atomic positive criteria | 2,235 |
+| Atomic positive criteria | 2,242 |
 | Question-specific links to original negative checks | 492 |
 
-Questions, expected answers, alternatives, local errors, source passages, original MA-Bench tiers, adaptation cases, inclusion/exclusion decisions, chain memberships and dependencies are included in `data/heerbench_v05/`. Your subsequent joint expert acceptance is recorded in `acceptance.json`. Historical construction files remain unchanged and retain their original pending-review fields. The acceptance overlay does not imply independently collected annotation statistics.
+Questions, expected answers, alternatives, local errors, source passages, original MA-Bench tiers, adaptation cases, inclusion/exclusion decisions, chain memberships and dependencies are included in `data/heerbench_v06/`. See [final corpus accounting](data/heerbench_v06/method/CORPUS_ACCOUNTING.md) for the consolidated screening and construction counts. The acceptance record describes reported expert review and authorized pilot revisions, not independent validation of the latest scoring rules.
 
 This release contains the MA-Bench adaptation. A separate German Army scenario has not been invented or added. The data schema supports adding it as a new, explicitly versioned release once it is available and approved.
 
@@ -40,7 +44,7 @@ The full corpus requires **1,114 generation requests per model per repetition**.
 
 ## Install and inspect without API calls
 
-Use Python 3.11 or later on Linux/macOS. On Windows, use WSL2 or a Linux container because experiment locking uses POSIX locks.
+Use Python 3.11 or later on Linux/macOS. Native Windows is supported through platform-specific file locking.
 
 ```bash
 python -m venv .venv
@@ -139,7 +143,7 @@ The legacy per-directory workflow remains supported with `plan --config ... --ou
 
 ## Judge preparation and expert validation
 
-The judge receives the question, candidate answer, expected answer, acceptable alternatives, atomic criteria, relevant negative checks and cited source passages. Model identity and experimental condition are not supplied. It returns structured criterion and error-check verdicts, with an abstention option. The parser checks the schema and criterion IDs before calculating scores.
+The judge receives the question, candidate answer, expected answer, acceptable alternatives, atomic criteria, relevant negative checks, cited source excerpts and the complete model-visible scenario documents. The additional source-fidelity check covers material false or unsupported factual assertions outside the positive criteria while accepting defensible inferences and clearly conditional proposals. Model identity and experimental condition are not supplied. It returns structured criterion and error-check verdicts, with an abstention option. The parser checks the schema, criterion IDs and support quotations before calculating scores. Full documents increase judge input tokens; the estimator includes them, and generation does not invoke judging automatically.
 
 The default validation procedure uses **one military expert and 60 real answers**, comprising **10 development answers and 50 held-out answers**. Each selected answer is judged once. Connected question components cannot occur in both partitions. This is a constrained preliminary validation design, not a guarantee of adequate precision or coverage of every error type.
 
@@ -210,7 +214,7 @@ Successful responses survive interruption. An uncertain submission is not automa
 
 ```bash
 python scripts/package_release.py \
-  --output ../HEERBench_experiments_v0.3.0.zip --prefix heerbench_experiments_v03
+  --output ../HEERBench_experiments_v0.4.2.zip --prefix HEERBench
 ```
 
 The packager excludes credentials, local experiment outputs, environments, caches and symlinks. It creates empty key-file placeholders without reading local keys and regenerates the release checksum manifest. Keep local experiments outside distributable archives. An ordinary ZIP of a working directory is not protected by `.gitignore`.
@@ -223,7 +227,7 @@ The packager excludes credentials, local experiment outputs, environments, cache
 | `configs/` | Default, pilot and demo profiles, catalogue and judge protocol |
 | `secrets/` | Gitignored local credential files and setup instructions |
 | `prompts/` | Generator and judge instructions frozen at planning |
-| `data/heerbench_v05/` | Accepted corpus, references, dependency graph and provenance |
+| `data/heerbench_v06/` | Accepted corpus, references, dependency graph and provenance |
 | `docs/` | Scientific protocol, provider sources, metrics and workflows |
 | `tests/` | Offline unit, provider-contract and integration tests |
 | `scripts/` | Validation and safe release packaging |

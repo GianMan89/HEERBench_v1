@@ -137,7 +137,8 @@ def join_records(
         raw_error = _score_value(score.get("negative_error_rate"), "negative_error_rate", rid)
         full = score.get("fully_correct")
         has_error = score.get("has_error")
-        if any(v is not None and not isinstance(v, bool) for v in (full, has_error)):
+        fidelity_error = score.get("source_fidelity_error")
+        if any(v is not None and not isinstance(v, bool) for v in (full, has_error, fidelity_error)):
             raise AnalysisError(f"Correctness/error flags must be boolean or null for {rid}.")
         scoreable = (
             gen == "succeeded" and judge == "succeeded"
@@ -162,6 +163,8 @@ def join_records(
             "criterion_score": raw_score if scoreable else None,
             "fully_correct": bool(full) if scoreable else None,
             "has_error": bool(has_error) if scoreable else None,
+            "source_fidelity_error": fidelity_error if scoreable else None,
+            "n_source_fidelity_checks": score.get("n_source_fidelity_checks", 0),
             "negative_error_rate": raw_error if scoreable else None,
             "criterion_score_lower_bound": raw_score if scoreable else 0.0,
             "fully_correct_lower_bound": float(bool(full)) if scoreable else 0.0,

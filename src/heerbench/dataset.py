@@ -28,7 +28,8 @@ class Dataset:
         self.packet_paths = {c: self.root / "model_input/packets" / (c + ".md")
                              for c in {q["case_id"] for q in self.questions}}
         self.packets = {c: p.read_text(encoding="utf-8") for c, p in self.packet_paths.items()}
-        self.acceptance = json.loads((self.root / "acceptance.json").read_text())
+        self.acceptance = json.loads((self.root / "acceptance.json").read_text(encoding="utf-8"))
+        self.documents = read_jsonl(self.root / "provenance/documents.jsonl")
 
     @property
     def fingerprint(self) -> str:
@@ -37,13 +38,41 @@ class Dataset:
     def for_question(self, records, question_id):
         return [r for r in records if r["question_id"] == question_id]
 
+    def judge_sources(self, question_id):
+        """Reference excerpts plus the complete model-visible scenario for v0.6.
+
+        Full documents are needed to assess extra factual assertions fairly. They
+        contain neither reference outcomes nor the original MA-Bench rubrics.
+        Older datasets without the source-fidelity check retain excerpt-only use.
+        """
+        question = self.by_id[question_id]
+        sources = self.for_question(self.sources, question_id)
+        if not question.get("source_fidelity_error_id"):
+            return sources
+        complete = []
+        for doc in sorted((d for d in self.documents if d["case_id"] == question["case_id"]),
+                          key=lambda d: d["doc_order"]):
+            if doc["text"] not in self.packets[question["case_id"]]:
+                raise ValueError("A judge document is not in the model-visible scenario packet")
+            complete.append({
+                "question_id": question_id,
+                "source_link_id": f"{question_id}-DOC{doc['doc_order']:02}",
+                "doc_id": f"{doc['case_id']}:D{doc['doc_order']:02}",
+                "document_title": doc["title"], "line_start": 1,
+                "line_end": len(doc["text"].splitlines()), "source_excerpt": doc["text"],
+                "scope": "complete_scenario_document",
+            })
+        if not complete:
+            raise ValueError("Source-fidelity judging requires complete scenario documents")
+        return sources + complete
+
     def chain_nodes(self, chain_id: str) -> set[str]:
         c = self.by_chain[chain_id]
         return set(c["a_ids"] + c["b_ids"] + c["f_ids"])
 
     def validate(self) -> dict:
         mismatches = []
-        for line in (self.root / "MANIFEST.sha256").read_text().splitlines():
+        for line in (self.root / "MANIFEST.sha256").read_text(encoding="utf-8").splitlines():
             expected, name = line.split("  ", 1)
             path = (self.root / name).resolve()
             if not path.is_relative_to(self.root):

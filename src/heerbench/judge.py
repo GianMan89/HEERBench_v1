@@ -10,7 +10,7 @@ import hashlib
 import json
 from typing import Any, Iterable, Mapping
 
-PROMPT_VERSION = "heerbench-pointwise-judge-v1"
+PROMPT_VERSION = "heerbench-pointwise-judge-v2"
 SYSTEM_PROMPT = """You assess one answer to a bounded military staff analytical task.
 Return only JSON matching the supplied response schema. Give one explicit verdict for
 every listed positive criterion and every listed error check. Do not omit passing checks.
@@ -22,8 +22,12 @@ identity, writing style, verbosity, confidence, or experimental condition.
 
 Use the expert reference as an exemplar, not an exact-match target. Accept the supplied
 alternatives and defensible equivalent wording. Evaluate the observable answer only.
-Do not infer unexpressed content or require a private reasoning transcript. Preserve
-source qualifications, scenario dates, permission status and conditionality. A correct
+Do not infer unexpressed content or require a private reasoning transcript. Read each
+criterion in the context of the question, its source support and the exemplar. A clear
+semantic equivalent can satisfy it without repeating a prescribed phrase. A compound
+criterion requires all material components; a mere mention is not an explanation of a
+relationship. Do not import extra mandatory details from an illustrative exemplar.
+Preserve source qualifications, scenario dates, permission status and conditionality. A correct
 phrase does not satisfy a criterion if the answer also materially contradicts it.
 
 For positive criteria choose satisfied, not_satisfied, or unscorable. An omitted required
@@ -34,10 +38,21 @@ unscorable, not automatically wrong. Do not use outside knowledge to repair the 
 scenario. If the supplied passages do not permit a confident decision, flag that item
 unscorable for human adjudication.
 
+Sources marked complete_scenario_document reproduce the entire scenario information
+available to the answer-generating model. Consult them before treating a claim absent
+from the shorter reference excerpts as unsupported. They do not override the rubric.
+The source_fidelity check additionally examines material scenario-specific factual
+assertions outside the positive criteria. Distinguish a wrong actor, quantity, date,
+status, capability, authorization or forecast-to-threshold substitution from a legitimate
+derived assessment or clearly proposed action. Do not require a useful inference or
+conditional proposal to appear verbatim in a source. Do not silently resolve conflicting
+sources by selecting a convenient passage; flag a genuinely unresolved case unscorable.
+
 For error checks choose error_present, error_absent, or unscorable. Positive success and
 absence of a negative error are different decisions. Local and inherited checks may
-overlap; assess each explicitly without inventing a combined penalty. A check can concern
-an omission as well as an incorrect assertion.
+overlap; assess each explicitly without inventing a combined penalty. An omission is an
+error only when that particular error check explicitly defines it as one. Missing a
+caveat does not by itself assert its opposite. Assess errors within their stated scope.
 
 For each verdict give a short criterion-level justification, not a chain-of-thought.
 answer_quotes must contain exact contiguous quotations from candidate_answer, without
@@ -45,7 +60,9 @@ ellipses or paraphrase. Use basis=answer_text for a textual finding, basis=omiss
 missing content, and basis=ambiguity for an unscorable finding. A satisfied criterion
 requires an answer quotation. Error findings based on text require a quotation. An
 omission or absence may have no quotation. Cite only supplied source_link_id values in
-source_link_ids when relevant. Do not invent identifiers. Put unresolved issues in
+source_link_ids when relevant. A source_fidelity error_present verdict requires
+basis=answer_text, an exact answer quotation, and at least one relevant source link.
+Do not invent identifiers. Put unresolved issues in
 review_notes. Do not calculate an overall score; the harness calculates it.
 """
 
@@ -154,8 +171,9 @@ def build_judge_request(
             raise ValueError("A source record belongs to a different question")
         if not x.get("source_excerpt"):
             raise ValueError("Judge source excerpts may not be empty")
-        sources.append({k: x[k] for k in ["source_link_id", "doc_id", "document_title",
-                                          "line_start", "line_end", "source_excerpt"]})
+        sources.append({**{k: x[k] for k in ["source_link_id", "doc_id", "document_title",
+                                           "line_start", "line_end", "source_excerpt"]},
+                        "scope": x.get("scope", "reference_excerpt")})
     if not sources:
         raise ValueError("Source-grounded judging requires the validated source passages")
     _unique(sources, "source_link_id", "source")
@@ -171,8 +189,14 @@ def build_judge_request(
     for x in local_error_records:
         if x.get("question_id", qid) != qid:
             raise ValueError("A local error check belongs to a different question")
+        category = ("source_fidelity" if x["local_error_id"] == question.get("source_fidelity_error_id")
+                    else "task_specific")
         checks.append({"error_id": x["local_error_id"], "origin": "local", "trigger": x["text"],
+                       "category": category,
                        "applicability": "Applies to this bounded analytical task."})
+    if question.get("source_fidelity_error_id") and not any(
+            x["scope"] == "complete_scenario_document" for x in sources):
+        raise ValueError("Source-fidelity judging requires the complete model-visible scenario")
     _unique(checks, "error_id", "error check")
     if any(not isinstance(x["trigger"], str) or not x["trigger"].strip() for x in checks):
         raise ValueError("Error check trigger is missing")
@@ -220,6 +244,8 @@ def validate_judgement(raw: str | Mapping[str, Any], request: JudgeRequest) -> d
     if not isinstance(result["review_notes"], str) or len(result["review_notes"]) > 4000:
         raise JudgeValidationError("Invalid review_notes")
     source_ids = {x["source_link_id"] for x in request.payload["sources"]}
+    fidelity_ids = {x["error_id"] for x in request.payload["error_checks"]
+                    if x.get("category") == "source_fidelity"}
     candidate = request.payload["candidate_answer"]
     sections = [("criterion_results", "criterion_id", set(request.criterion_ids),
                  {"satisfied", "not_satisfied", "unscorable"}),
@@ -256,6 +282,10 @@ def validate_judgement(raw: str | Mapping[str, Any], request: JudgeRequest) -> d
                 raise JudgeValidationError("Source references must be a string list")
             if len(refs) != len(set(refs)) or not set(refs) <= source_ids:
                 raise JudgeValidationError("Unknown or duplicate source-link reference")
+            if (name == "error_results" and record[id_field] in fidelity_ids
+                    and record["verdict"] == "error_present"
+                    and (record["basis"] != "answer_text" or not refs)):
+                raise JudgeValidationError("A source-fidelity error requires a quoted assertion and a source link")
         if len(found) != len(set(found)):
             raise JudgeValidationError(f"Duplicate identifiers in {name}")
         if set(found) != expected:
@@ -275,6 +305,9 @@ def score_judgement(validated: Mapping[str, Any], request: JudgeRequest) -> dict
     pos = [x["verdict"] for x in result["criterion_results"] if x["criterion_id"] in required]
     errs = result["error_results"]
     origins = {x["error_id"]: x["origin"] for x in request.payload["error_checks"]}
+    fidelity_ids = {x["error_id"] for x in request.payload["error_checks"]
+                    if x.get("category") == "source_fidelity"}
+    fidelity = [x["verdict"] for x in errs if x["error_id"] in fidelity_ids]
     inherited = [x["verdict"] for x in errs if origins[x["error_id"]] == "inherited"]
     local = [x["verdict"] for x in errs if origins[x["error_id"]] == "local"]
     satisfied, failed, unknown = (pos.count(x) for x in ["satisfied", "not_satisfied", "unscorable"])
@@ -296,6 +329,9 @@ def score_judgement(validated: Mapping[str, Any], request: JudgeRequest) -> dict
         "n_local_error_checks": len(local), "n_inherited_error_checks": len(inherited),
         "n_local_errors_present": local.count("error_present"),
         "n_inherited_errors_present": inherited.count("error_present"),
+        "source_fidelity_error": (True if "error_present" in fidelity else
+                                  None if not fidelity or "unscorable" in fidelity else False),
+        "n_source_fidelity_checks": len(fidelity),
         "judge_status": "unscorable" if all_unknown else "succeeded",
     }
 

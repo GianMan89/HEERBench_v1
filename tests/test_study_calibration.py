@@ -261,3 +261,28 @@ def test_existing_or_overlapping_destinations_remain_untouched(tmp_path):
             prepare_study_calibration([source], destination)
     assert (out / "keep.txt").read_text() == "KEEP THIS TEST FILE"
 
+
+def test_distinct_dataset_fingerprints_cannot_be_pooled(tmp_path):
+    import hashlib
+    import shutil
+
+    current = Dataset(project_root() / 'data/heerbench_v06')
+    other_root = tmp_path / 'different_snapshot'
+    shutil.copytree(current.root, other_root)
+    questions_path = other_root / 'reference/questions.jsonl'
+    questions = read_jsonl(questions_path)
+    questions[0]['derivation_note'] += ' Distinct provenance snapshot.'
+    write_jsonl(questions_path, questions)
+    manifest = other_root / 'MANIFEST.sha256'
+    manifest.write_text(''.join(
+        f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(other_root).as_posix()}\n'
+        for p in sorted(other_root.rglob('*')) if p.is_file() and p != manifest
+    ), encoding='utf-8', newline='')
+    assert Dataset(other_root).fingerprint != current.fingerprint
+    first = _segment(tmp_path / 'current')
+    second = _segment(tmp_path / 'different', repetition=2,
+                      mutate=lambda cfg: cfg.update(dataset=str(other_root)))
+    out = tmp_path / 'pooled'
+    with pytest.raises(ConsolidationError, match='incompatible corpus'):
+        prepare_study_calibration([first, second], out)
+    assert not out.exists()

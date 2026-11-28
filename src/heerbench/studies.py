@@ -72,7 +72,7 @@ def prepare_study(cfg: dict, runs_root: str | Path, study: str) -> dict:
     desired = {mid: set(model_repetitions(frozen, mid)) for mid in requested}
     with study_lock(root):
         index_file = root / "study.json"
-        index = json.loads(index_file.read_text()) if index_file.exists() else None
+        index = json.loads(index_file.read_text(encoding="utf-8")) if index_file.exists() else None
         if index and index["protocol_sha256"] != signature:
             raise ValueError("This study uses different data, prompts, task selection or judge settings. Choose a new study name.")
         segments = _segment_configs(root)

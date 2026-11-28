@@ -4,8 +4,8 @@ The following is a protocol description. Replace planned settings with the actua
 frozen experimental configuration and add the observed judge-validation results
 before presenting it as a completed empirical study.
 
-The accepted HEERBench adaptation comprises 488 questions in ten MA-Bench scenarios
-with 112 source documents. The questions consist of 175 information-identification
+The HEERBench adaptation comprises 488 questions in ten MA-Bench scenarios
+with 112 source documents. Of 1,257 original rubric items, 201 were excluded during screening and 207 during construction and consolidation, leaving 735 positive foundations and 114 negative checks (849 retained original items). The questions consist of 175 information-identification
 tasks, 147 assessment tasks and 166 conclusion tasks. They form 150 complete ABF
 chains with 313 conjunctive parent sets. Questions can belong to several chains.
 Each question is generated once per applicable experimental condition, model and

@@ -1,0 +1,10 @@
+{
+  "dataset_version": "0.6.1",
+  "acceptance_status": "pilot_revision_authorized_pending_expert_validation",
+  "acceptance_date": "2026-11-27",
+  "scope": "User-authorized benchmark correction and new pilot",
+  "basis": "User authorized necessary benchmark revisions and a fresh pilot after review of pilot scoring issues.",
+  "independent_annotations_available": false,
+  "inter_rater_agreement": null,
+  "note": "Joint expert review of the construction and subsequent user-authorized corrections are recorded as project history. No fresh independent validation of revised scoring or judge approval is asserted. The final item ledger alone defines retained coverage."
+}

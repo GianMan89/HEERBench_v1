@@ -31,6 +31,7 @@ class EvaluationIntegrationTests(unittest.TestCase):
                                   local_errors=local, chains=chains,
                                   fingerprint='UNIT_TEST_FIXTURE_CORPUS',
                                   for_question=lambda rows, qid: [r for r in rows if r['question_id'] == qid])
+        dataset.judge_sources = lambda qid: dataset.for_question(dataset.sources, qid)
         cfg = {'mode':'pilot', 'is_mock':False, 'seed':20261127,
                'judge_system':SYSTEM_PROMPT+'\nUNIT TEST CONFIGURATION ONLY.\n',
                'judge':{'primary':'fixture-judge-1','secondary':'fixture-judge-2', 'secondary_fraction':.2},

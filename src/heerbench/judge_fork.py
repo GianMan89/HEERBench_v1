@@ -56,7 +56,7 @@ def fork_judge_run(source: str | Path, out: str | Path,
     if not system.strip():
         raise ValueError('Judge instructions may not be empty')
     _, source_cfg, _, plan = load_run(source)
-    parent = json.loads((source/'manifest.json').read_text())
+    parent = json.loads((source/'manifest.json').read_text(encoding="utf-8"))
     journal = source/'journal.sqlite'
     if not journal.is_file():
         raise ValueError('A judge fork requires a completed generation journal')

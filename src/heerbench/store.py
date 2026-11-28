@@ -62,7 +62,10 @@ class Store:
         return key
 
     def get_blob(self, key: str) -> str:
-        return verified_blob_bytes(self.root / "blobs" / key[:2] / (key + ".txt"), key).decode("utf-8")
+        path = self.root / "blobs" / key[:2] / (key + ".txt")
+        if not path.resolve().is_relative_to(self.root):
+            raise ValueError("Artifact path is outside its run")
+        return verified_blob_bytes(path, key).decode("utf-8")
 
     def pack_request(self, request: dict) -> dict:
         value = dict(request)

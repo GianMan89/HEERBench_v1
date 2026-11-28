@@ -152,7 +152,7 @@ def forecast_judges(cfg, dataset, plan, expected_candidate_tokens=1000,
     contracts = {}
     for qid in counts:
         contracts[qid] = build_judge_request(
-            dataset.by_id[qid], candidate, dataset.for_question(dataset.sources, qid),
+            dataset.by_id[qid], candidate, dataset.judge_sources(qid),
             dataset.for_question(dataset.errors, qid), dataset.for_question(dataset.local_errors, qid),
             system_prompt=cfg.get("judge_system"),
         )
@@ -213,7 +213,7 @@ def forecast_judges(cfg, dataset, plan, expected_candidate_tokens=1000,
         "expected_judge_output_tokens": expected_judge_output_tokens,
         "assumptions": [
             "Offline UTF-8 bytes/3 estimates with 256 tokens of request overhead; no tokenizer claim.",
-            "Real question, reference, alternatives, all criterion/error checks, validated source excerpts and response schema are included.",
+            "Real question, reference, alternatives, all criterion/error checks, validated source excerpts, complete model-visible scenario documents for v0.6, and response schema are included.",
             "Every planned generation is assumed successful; actual scoring excludes transport failures and mock answers.",
             "Candidate text is a length surrogate only; requested output tokens include billed reasoning.",
             "No cache hits are assumed. Explicit writes are included only when the actual request contains a cache breakpoint.",

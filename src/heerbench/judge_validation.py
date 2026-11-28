@@ -12,6 +12,7 @@ import json
 import math
 import pathlib
 import random
+import re
 from typing import Any, Iterable, Mapping, Sequence
 
 from .judge import PROMPT_VERSION, build_judge_request
@@ -288,7 +289,7 @@ def export_validation_package(
     dest = pathlib.Path(output_dir)
     # A pooled_run subdirectory may already exist. Never overwrite any existing
     # panel/annotation file, including a panel prepared under the other review mode.
-    protected = set(human_files + common_files + ("reviewer_2.csv", "adjudicated.csv", "selection.private.json"))
+    protected = set(human_files + common_files + ("reviewer_2.csv", "adjudicated.csv", "selection.private.json", "source_documents"))
     existing = [dest/n for n in protected if (dest/n).exists()]
     existing += list(dest.glob("reviewer_*.csv")) if dest.exists() else []
     if existing:
@@ -299,6 +300,7 @@ def export_validation_package(
     for error in inherited_error_checks:
         er[error["question_id"]].append(error)
     records = {r["task_id"]: r for name in ("development", "heldout") for r in selection[name]}
+    full_documents = {}
     blinded, template, prose = [], [], [
         "# Blinded judge-validation answers\n",
         "Record human labels before inspecting automated verdicts or private model and condition metadata. "
@@ -319,9 +321,27 @@ def export_validation_package(
                              "kind": error["origin"] + "_error", "statement": error["trigger"], "verdict": "", "comment": ""})
         prose += [f"\n## {a['blind_answer_id']}\n", f"### Question\n\n{q['question']}\n", f"### Candidate answer\n\n{blind['candidate_answer']}\n", f"### Reference exemplar\n\n{q['expected_answer']}\n", "### Acceptable alternatives\n\n" + "\n".join("- " + x for x in q.get("acceptable_alternatives", [])) + "\n", "### Positive criteria\n\n" + "\n".join(f"- `{c['criterion_id']}` {c['text']} (required={c['required']})" for c in req.payload['positive_criteria']) + "\n", "### Error checks\n\n" + "\n".join(f"- `{e['error_id']}` {e['trigger']} Applicability: {e['applicability']}" for e in req.payload['error_checks']) + "\n", "### Sources\n"]
         for source in req.payload['sources']:
+            if source.get('scope') == 'complete_scenario_document':
+                if not re.fullmatch(r'C\d+:D\d+', source['doc_id']):
+                    raise ValueError('Invalid complete scenario document identifier')
+                filename = source['doc_id'].replace(':', '_') + '.md'
+                content = source['source_excerpt']
+                if filename in full_documents and full_documents[filename] != content:
+                    raise ValueError('Conflicting versions of a complete scenario document')
+                full_documents[filename] = content
+                prose += [f"- **{source['source_link_id']}** — complete {source['doc_id']}, "
+                          f"[{source['document_title']}](source_documents/{filename}), "
+                          f"lines {source['line_start']}–{source['line_end']}\n"]
+                continue
             prose += [f"**{source['source_link_id']} — {source['document_title']}, lines {source['line_start']}–{source['line_end']}**\n\n{source['source_excerpt']}\n"]
     fields = ["blind_answer_id", "item_id", "kind", "statement", "verdict", "comment"]
     dest.mkdir(parents=True, exist_ok=True)
+    if full_documents:
+        source_dir = dest / 'source_documents'
+        source_dir.mkdir(exist_ok=False)
+        for filename, content in sorted(full_documents.items()):
+            with (source_dir / filename).open('x', encoding='utf-8', newline='\n') as stream:
+                stream.write(content)
     for name in human_files:
         _write_csv(dest/name, template, fields)
     (dest/'answers_blinded.jsonl').write_text(''.join(json.dumps(x, ensure_ascii=False)+'\n' for x in blinded), encoding='utf-8')
@@ -366,6 +386,12 @@ row. Files contain no prefilled human or automated labels.
 Use `development_answer_ids.json` to locate development rows without opening the
 private assignment file. The analogous held-out list also contains blind IDs only.
 `answers_blinded.md` supplies the questions, candidate answers, criteria and sources.
+When source-fidelity checks are present, it also links complete scenario documents
+in `source_documents/`. Consult them before calling an additional assertion unsupported
+merely because it is absent from the shorter reference excerpts. The machine-readable
+answer pack includes the same complete documents available to the automated judge.
+An extra false scenario claim is assessed by the source-fidelity error check. Useful
+derived consequences and clearly conditional proposals do not need verbatim sources.
 These are lists into the one canonical worksheet, not separate editable label sets.
 The combined worksheet does not hide held-out labels automatically. Keep
 `assignment_PRIVATE.jsonl` with the experiment coordinator because it identifies
@@ -392,7 +418,10 @@ If a reference defect is discovered, document it and version affected benchmark
 records before freezing the experimental corpus again. Do not silently change
 references to make automated scores agree.
 """, encoding='utf-8')
-    return {name: str(dest/name) for name in human_files + common_files}
+    result = {name: str(dest/name) for name in human_files + common_files}
+    if full_documents:
+        result['source_documents'] = str(dest/'source_documents')
+    return result
 
 
 def load_label_csv(path: str | pathlib.Path, *, allow_blank: bool = False,

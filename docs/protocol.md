@@ -1,7 +1,7 @@
 # Experimental protocol
 
 This protocol fixes the measurement target and experimental comparisons for the
-accepted HEERBench MA-Bench adaptation. It describes the intended study. A working
+consolidated HEERBench MA-Bench adaptation. It describes the intended study. A working
 pipeline, a completed pilot and an expert-validated automated judge are separate
 milestones. Repository tests and mock runs do not constitute experimental results.
 
@@ -33,11 +33,11 @@ The original MA-Bench extraction, synthesis and inference tiers remain separate
 provenance metadata. They are not recoded into A/B/F or treated as equivalent
 constructs. The adaptation measures explicitly elicited tasks rather than the
 ability to produce a complete mission-analysis brief. The source and construction
-records are described in `data/heerbench_v05/method/CONSTRUCTION_METHOD.md`.
+records are described in `data/heerbench_v06/method/CONSTRUCTION_METHOD.md`.
 
 ## 2. Frozen corpus and units
 
-The bundled v0.5 snapshot contains 488 questions across ten scenarios and 112 source
+The bundled v0.6.1 snapshot contains 488 questions across ten scenarios and 112 source
 documents, comprising 175 A, 147 B and 166 F questions. There are 150 complete
 chains and 313 conjunctive dependency sets. Each of the 313 B/F questions has one
 defined parent set. Sixty-four questions occur in more than one chain. These
@@ -49,10 +49,7 @@ condition and repetition, regardless of the number of chains that contain it.
 Chain memberships are analysis views over this shared graph. They are not
 independent replications and do not create additional billable responses.
 
-The acceptance record documents the user's reported joint review with a military
-colleague. Historical construction statuses are preserved as provenance. The
-repository does not invent independent annotations, inter-rater agreement or
-human performance scores from that acceptance.
+The candidate screening and initial construction underwent reported joint expert review. Revised references and scoring rules remain subject to expert assessment. No independent annotation statistics are inferred. The final retained corpus comprises 849 original items (735 positive and 114 negative); 408 are excluded. The initial v0.5 pilot is development material. A completed v0.6 pilot may be reused for judge calibration only after verifying identical evaluation content against v0.6.1.
 
 Before generation, freeze the dataset fingerprint, selected chain IDs, question
 IDs, dependencies, model configurations and generator prompt. A pilot selection
@@ -65,7 +62,7 @@ identifying the affected responses and comparisons.
 | Condition | Current question | Original scenario packet | Direct parent outputs |
 |---|---|---|---|
 | E1, independent | Unchanged | Complete, unchanged | None |
-| E2, reference supported | Unchanged | Complete, unchanged | Accepted expert reference answer for each defined parent |
+| E2, reference supported | Unchanged | Complete, unchanged | Versioned reference answer for each defined parent |
 | E3, sequential | Unchanged | Complete, unchanged | Same model's generated answer for each defined parent in the same repetition |
 
 A questions have no supplied analytical parents. They are generated once under

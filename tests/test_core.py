@@ -23,13 +23,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="module")
 def dataset():
-    return Dataset(ROOT / "data/heerbench_v05")
+    return Dataset(ROOT / "data/heerbench_v06")
 
 
 def config(tmp_path, *, mode="demo", repetitions=1, n_models=1, chain_ids=None):
     raw = {
         "mode": mode,
-        "dataset": str(ROOT / "data/heerbench_v05"),
+        "dataset": str(ROOT / "data/heerbench_v06"),
         "prompt_file": str(ROOT / "prompts/generator_system.txt"),
         "judge_prompt_file": str(ROOT / "prompts/judge_system.txt"),
         "repetitions": repetitions,

@@ -26,7 +26,7 @@ the validation below. Keys are read from the corresponding ignored local files.
    positive criterion, including the required/optional flag.
 3. The question's local error conditions and the applicable inherited MA-Bench negative
    checks, with their applicability statements.
-4. The validated source excerpts, document identifiers, titles and line ranges.
+4. The validated source excerpts and complete model-visible scenario documents, with document identifiers, titles and line ranges.
 
 The target model, experimental condition, repetition, previous score and original
 MA-Bench assessment wording are excluded. Model and condition metadata remain in the
@@ -64,14 +64,28 @@ relabeled as a transport failure. The judge evaluates its missing content explic
 
 ### Source scope
 
-The default judge sees the validated task-specific source excerpts, not the complete
-scenario packet. This keeps judge input bounded while exposing the actual passages used
-to construct the task. The generator may use the complete packet. If an alternative
-answer depends on a passage outside the judge bundle, the judge should abstain and the
-reviewer should inspect the full packet. Such cases must not be counted automatically as
-hallucinations. A systematic need for additional passages requires a versioned source
-bundle and renewed validation of the affected judge configuration. The accepted sources
-must not be expanded selectively only for one evaluated model.
+For dataset v0.6, the judge sees both the validated task-specific excerpts and the
+complete scenario documents available to the generator. This enables assessment of
+additional factual assertions without treating absence from a short excerpt as absence
+from the scenario. It does not expose withheld MA-Bench documents or original rubrics.
+The same source scope applies to every model and condition. Older datasets without a
+source-fidelity check retain their historical excerpt-only construction.
+
+Each v0.6 answer receives one source-fidelity error check. It covers material
+misstatements of actors, quantities, dates, capability, status or authority, and invented
+facts presented as established. Useful derived assessments and clearly conditional
+proposals need not appear verbatim in a source. An omitted caveat does not automatically
+assert its opposite. Genuine source conflicts or unresolved alternatives are unscorable.
+An `error_present` finding requires an exact answer quotation and a supplied source ID.
+Its result is recorded separately as `source_fidelity_error`. A present error prevents
+`fully_correct`; it does not reduce positive-criterion coverage a second time. Overlap
+with an inherited or task-specific error is not an additive severity penalty.
+
+The expert's blinded Markdown packet links the same complete documents in
+`source_documents/`, while the JSONL embeds their text. Full-source judging increases
+input tokens, and the offline estimator includes that change. Renew judge validation
+with the new responses and scoring instrument; previous labels and approvals do not
+validate this revision.
 
 ## Programmatic scores and missingness
 

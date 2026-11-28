@@ -1,3 +1,20 @@
+# Changes in v0.4.2
+
+- Consolidated corpus accounting and a fresh-pilot workflow. The bundled benchmark is v0.6.1.
+
+# Changes in v0.4.0
+
+- Released dataset v0.6 with source-checked question/reference corrections, atomic criterion refinements, explicit coverage accounting and unchanged scenario/ABF graph identity.
+- Added a source-fidelity error check to every answer and complete model-visible source documents to both automated judging and expert review.
+- Versioned the judge prompt and dataset fingerprints. New runs and calibration must use a fresh study; old observations and labels are not treated as unchanged new observations.
+- Added a Windows pilot guide and source-checked benchmark revisions.
+- Integrated Windows locking/UTF-8/newline fixes and metadata-only progress output. Existing review files and occupied outputs remain protected.
+- Preserved the two pilot models, one repetition, generation settings, E1/E2/E3 conditions and configured primary/secondary judge models.
+
+See [final corpus accounting](data/heerbench_v06/method/CORPUS_ACCOUNTING.md) and [pilot instructions](docs/PILOT_WINDOWS.md).
+
+---
+
 # Changes in v0.3.0
 
 ## Single-expert judge validation
@@ -9,15 +26,6 @@
 - Reports and documentation distinguish agreement with a single expert from inter-human agreement or expert consensus. One judge call does not supply repeatability results.
 - Documented the limited validation sample, dependent criterion decisions and the expert's participation in corpus construction. No universal acceptance threshold or guarantee of adequacy is asserted.
 - Kept the accepted corpus, ABF graph, E1/E2/E3 conditions, target-model catalogue, primary/secondary judges and 20% secondary sampling policy unchanged.
-
-## Migration
-
-Keep the original software revision for executing an already-frozen v0.2 run.
-Do not edit frozen configuration or fabricate extra expert labels to satisfy the
-older workflow. The new calibration mode is explicit in the exported panel and
-assessment record. Existing two-expert panels retain their original reference
-semantics. Historic target generations may be reused through the documented
-calibration-bundle workflow without becoming new model repetitions.
 
 No real human labels, held-out results or expert approval are included in the
 release. The code supports the agreed procedure; it does not perform that review.

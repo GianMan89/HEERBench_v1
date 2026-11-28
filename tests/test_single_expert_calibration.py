@@ -44,6 +44,7 @@ def runner(tmp_path, monkeypatch):
         chains=chains, fingerprint="SYNTHETIC_SINGLE_EXPERT_TEST_CORPUS",
         for_question=lambda rows, qid: [r for r in rows if r["question_id"] == qid],
     )
+    dataset.judge_sources = lambda qid: dataset.for_question(dataset.sources, qid)
     cfg = {
         "mode": "pilot", "is_mock": False, "seed": 20261127,
         "judge_system": SYSTEM_PROMPT + "\nUNIT TEST CONFIGURATION ONLY.\n",

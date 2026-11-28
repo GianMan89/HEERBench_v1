@@ -6,6 +6,7 @@ from decimal import Decimal
 import json
 import os
 from pathlib import Path
+import sys
 import time
 from datetime import date
 
@@ -21,15 +22,15 @@ from .util import canonical, digest, estimated_tokens, project_root, read_jsonl,
 
 def load_run(root: str | Path):
     root = Path(root).resolve()
-    cfg = json.loads((root / "config.frozen.json").read_text())
-    manifest = json.loads((root / "manifest.json").read_text())
+    cfg = json.loads((root / "config.frozen.json").read_text(encoding="utf-8"))
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     if digest(cfg) != manifest["config_sha256"]:
         raise ValueError("Frozen configuration was edited. Create a new run for protocol changes.")
     if manifest.get("software_sha256") != software_fingerprint():
         raise ValueError("Experiment code changed after planning. Use the original code revision to resume.")
     path = Path(cfg["dataset"])
     if not path.exists():
-        path = project_root() / "data/heerbench_v05"
+        path = project_root() / "data/heerbench_v06"
     dataset = Dataset(path)
     dataset.validate()
     if dataset.fingerprint != cfg["dataset_fingerprint"]:
@@ -220,7 +221,7 @@ class Runner:
             resolved = resolve_endpoint(model)
             # Endpoint locations are not secrets. Freeze them at first execution.
             path = self.root / "resolved_endpoints.json"
-            endpoints = json.loads(path.read_text()) if path.exists() else {}
+            endpoints = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
             location = resolved.get("base_url")
             if key in endpoints and endpoints[key] != location:
                 raise ValueError("Endpoint changed within a frozen run. Create a new run.")
@@ -323,6 +324,33 @@ class Runner:
         self.store.update(record["id"], state, error=exc.to_dict())
         return state
 
+    def _progress(self, kind: str, phase: str, record=None, *, model_ids=None, repetitions=None):
+        """Emit bounded metadata to stderr without changing machine-readable stdout.
+
+        Request bodies, generated text and credentials are deliberately excluded.
+        HEERBENCH_PROGRESS=0 silences the display for scripted consumers.
+        """
+        if os.environ.get("HEERBENCH_PROGRESS", "1").lower() in {"0", "false", "no"}:
+            return
+        # Read only state/plan metadata, never all generated answers on each update.
+        if model_ids is None and repetitions is None:
+            counts = Counter({r["state"]: r["n"] for r in self.store.db.execute(
+                "SELECT state, COUNT(*) AS n FROM tasks WHERE kind=? GROUP BY state", (kind,))})
+        else:
+            rows = self.store.db.execute("SELECT state, plan FROM tasks WHERE kind=?", (kind,))
+            counts = Counter(r["state"] for r in rows
+                             if selected_record(json.loads(r["plan"]), model_ids, repetitions))
+        complete = sum(counts[state] for state in ("succeeded", "failed", "blocked", "unscorable"))
+        detail = ""
+        if record is not None:
+            plan = record["plan"]
+            executor = plan.get("executor_id", plan["model_id"])
+            detail = f" | {executor} {plan['condition']} {plan['question_id']}"
+        states = " ".join(f"{name}={counts[name]}" for name in
+                          ("succeeded", "failed", "blocked", "unscorable", "uncertain", "submitted") if counts[name])
+        print(f"[HEERBench] {kind} {complete}/{sum(counts.values())} complete | {phase}{detail}"
+              + (f" | {states}" if states else ""), file=sys.stderr, flush=True)
+
     def step(self, kind: str = "generation", max_requests: int | None = None, *, model_ids=None, repetitions=None) -> dict:
         """Resume once: collect completed batches, then dispatch dependency-ready work.
 
@@ -352,6 +380,7 @@ class Runner:
                 if record["state"] == "running" and selected_record(record, model_ids, repetitions):
                     self.store.update(record["id"], "uncertain", error={"kind": "interrupted_request",
                         "message": "Provider may have completed the call. Inspect logs before explicit recovery."})
+            self._progress(kind, "starting/resuming", model_ids=model_ids, repetitions=repetitions)
             self._collect(kind, model_ids, repetitions)
             count = 0
             while max_requests is None or count < max_requests:
@@ -368,23 +397,31 @@ class Runner:
                 elif mode == "batch":
                     key = self.model(record["plan"])["id"]
                     same = [r for r in ready if self.model(r["plan"])["id"] == key][:remaining]
+                    self._progress(kind, "submitting batch", record, model_ids=model_ids, repetitions=repetitions)
                     used = self._submit(same, kind)
                     count += used
+                    self._progress(kind, "batch submission recorded", model_ids=model_ids, repetitions=repetitions)
                 else:
                     standard = [r for r in ready if effective_transport(self.cfg, self.model(r["plan"])) == "standard"]
                     for record in standard[:remaining]:
                         req = self.request(record)
                         self._reserve(record, req, mode)
                         self.store.update(record["id"], "running", request=self.store.pack_request(req.to_dict()), attempt=True)
+                        self._progress(kind, "request started", record, model_ids=model_ids, repetitions=repetitions)
                         try:
                             self._finish(record, self.provider(record["plan"]).generate(req))
                         except ProviderError as exc:
                             state = self._failure(record, exc)
+                            self._progress(kind, f"request {state}", record, model_ids=model_ids, repetitions=repetitions)
                             if state == "pending":
                                 time.sleep(min(60, max(exc.retry_after or 0, 2 ** self.store.get(record["id"])["attempts"])))
+                        else:
+                            self._progress(kind, "request " + self.store.get(record["id"])["state"], record,
+                                           model_ids=model_ids, repetitions=repetitions)
                         count += 1
             self.ready(kind, model_ids, repetitions)  # propagate a final failed parent without generating a placeholder
             self.store.export()
+            self._progress(kind, "step finished", model_ids=model_ids, repetitions=repetitions)
             return self.status()
 
     def _mock(self, record):

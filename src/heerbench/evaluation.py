@@ -83,8 +83,8 @@ def prepare_judges(runner, *, validation_selection=None, validation_repetitions=
             heldout_report_file = runner.root / "judge_validation_heldout.json"
         if not approval_file or not heldout_report_file:
             raise ValueError("Full scoring requires the actual held-out judge report and recorded expert acceptance. Calibration and pilot scoring do not.")
-        report = json.loads(Path(heldout_report_file).read_text())
-        approval = validate_judge_approval(json.loads(Path(approval_file).read_text()), system_prompt=_judge_system(runner),
+        report = json.loads(Path(heldout_report_file).read_text(encoding="utf-8"))
+        approval = validate_judge_approval(json.loads(Path(approval_file).read_text(encoding="utf-8")), system_prompt=_judge_system(runner),
             judge_config=primary, corpus_digest=ds.fingerprint, heldout_report=report)
         write_json(runner.root / "judge_approval.json", approval)
         write_json(runner.root / "judge_validation_heldout.json", report)
@@ -93,11 +93,11 @@ def prepare_judges(runner, *, validation_selection=None, validation_repetitions=
     if validation_selection:
         if type(validation_repetitions) is not int or validation_repetitions < 1:
             raise ValueError('Calibration repetitions must be a positive integer')
-        selection = json.loads(Path(validation_selection).read_text())
+        selection = json.loads(Path(validation_selection).read_text(encoding="utf-8"))
         selected_ids = set(_validate_panel_selection(selection, records, ds))
         succeeded = [r for r in succeeded if r["task_id"] in selected_ids]
         frozen_selection = runner.root / "validation_selection.json"
-        if frozen_selection.exists() and json.loads(frozen_selection.read_text()) != selection:
+        if frozen_selection.exists() and json.loads(frozen_selection.read_text(encoding="utf-8")) != selection:
             raise ValueError("This run already has a different validation panel. Use a new judge fork.")
         write_json(frozen_selection, selection)
     elif not cfg["is_mock"]:
@@ -112,7 +112,7 @@ def prepare_judges(runner, *, validation_selection=None, validation_repetitions=
     before = len(runner.store.rows("judge"))
     for r in succeeded:
         qid = r["question_id"]
-        contract = build_judge_request(ds.by_id[qid], r["text"], ds.for_question(ds.sources, qid),
+        contract = build_judge_request(ds.by_id[qid], r["text"], ds.judge_sources(qid),
             ds.for_question(ds.errors, qid), ds.for_question(ds.local_errors, qid),
             system_prompt=_judge_system(runner))
         contract_blob = runner.store.put_blob(canonical(asdict(contract)))
@@ -139,7 +139,7 @@ def prepare_judges(runner, *, validation_selection=None, validation_repetitions=
                 if row["state"] == "pending" and row["request"] is None:
                     runner.store.update(rid, "pending", request=runner.store.pack_request(request.to_dict()))
     previous_file = runner.root / "judge_sample.json"
-    previous = json.loads(previous_file.read_text()) if previous_file.exists() else {}
+    previous = json.loads(previous_file.read_text(encoding="utf-8")) if previous_file.exists() else {}
     all_secondary = sorted(set(previous.get("secondary_answer_ids", [])) | secondary_ids)
     scored_ids = {r["plan"]["generation_request_id"] for r in runner.store.rows("judge")
                   if r["plan"]["judge_role"] == ("calibration" if validation_selection else "primary")}
@@ -164,7 +164,9 @@ def prepare_validation(runner, outdir, n=60, development_n=10, group_by="compone
         seed=runner.cfg["seed"], group_by=group_by)
     selection["human_review"] = human_review_protocol(reviewers)
     outdir = Path(outdir)
-    paths = export_validation_package(selection, runner.dataset.by_id, runner.dataset.sources,
+    panel_qids = sorted({a["question_id"] for a in selection["assignment"]})
+    panel_sources = [source for qid in panel_qids for source in runner.dataset.judge_sources(qid)]
+    paths = export_validation_package(selection, runner.dataset.by_id, panel_sources,
                                       runner.dataset.errors, outdir, reviewers=reviewers)
     write_json(outdir / "selection.private.json", selection)
     primary = next(m for m in runner.cfg["judge_models"] if m["id"] == runner.cfg["judge"]["primary"])
@@ -214,14 +216,14 @@ def calibration_report(runner, paneldir, *, split="all"):
     if split not in {"all", "development", "heldout"}:
         raise ValueError("split must be development, heldout or all")
     paneldir = Path(paneldir)
-    selection = json.loads((paneldir / "selection.private.json").read_text())
+    selection = json.loads((paneldir / "selection.private.json").read_text(encoding="utf-8"))
     public_selection = paneldir / "selection.json"
     if public_selection.exists():
-        public = json.loads(public_selection.read_text())
+        public = json.loads(public_selection.read_text(encoding="utf-8"))
         if public.get("human_review") != selection.get("human_review"):
             raise ValueError("Public and private human review protocols differ")
     frozen_panel = runner.root / "validation_selection.json"
-    if frozen_panel.exists() and json.loads(frozen_panel.read_text()) != selection:
+    if frozen_panel.exists() and json.loads(frozen_panel.read_text(encoding="utf-8")) != selection:
         raise ValueError("Validation panel changed after judge preparation")
     human = _panel_human_review(selection)
     selected = _validate_panel_selection(selection, generation_records(runner), runner.dataset)
@@ -234,7 +236,7 @@ def calibration_report(runner, paneldir, *, split="all"):
     for task_id, record in selected.items():
         qid = record["question_id"]
         contract = build_judge_request(runner.dataset.by_id[qid], record["text"],
-            runner.dataset.for_question(runner.dataset.sources, qid),
+            runner.dataset.judge_sources(qid),
             runner.dataset.for_question(runner.dataset.errors, qid),
             runner.dataset.for_question(runner.dataset.local_errors, qid),
             system_prompt=_judge_system(runner))
@@ -351,10 +353,10 @@ def export_analysis(runner, outdir, bootstrap=10000, plots=False):
         heldout_file = runner.root / "judge_validation_heldout.json"
         if not heldout_file.exists():
             raise ValueError("Judge approval is missing its accepted held-out report")
-        approval = validate_judge_approval(json.loads(approval_file.read_text()),
+        approval = validate_judge_approval(json.loads(approval_file.read_text(encoding="utf-8")),
             system_prompt=_judge_system(runner), judge_config=primary,
             corpus_digest=runner.dataset.fingerprint,
-            heldout_report=json.loads(heldout_file.read_text()))
+            heldout_report=json.loads(heldout_file.read_text(encoding="utf-8")))
         report["judge_validated_for_publication"] = True
         report["judge_validation_basis"] = approval.get("human_review")
     paths = write_report(report, outdir, plots=plots)

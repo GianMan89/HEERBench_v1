@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="module")
 def data():
-    return Dataset(ROOT / "data/heerbench_v05")
+    return Dataset(ROOT / "data/heerbench_v06")
 
 
 def config(tmp_path, data, models=("A",), repetitions=1, mode="demo", **changes):

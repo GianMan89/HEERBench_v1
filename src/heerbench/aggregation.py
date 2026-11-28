@@ -89,7 +89,7 @@ def _dataset_for(cfg: Mapping[str, Any], dataset: Dataset | None) -> Dataset:
     if dataset is None:
         path = Path(cfg["dataset"])
         if not path.exists():
-            path = project_root() / "data/heerbench_v05"
+            path = project_root() / "data/heerbench_v06"
         dataset = Dataset(path)
     dataset.validate()
     if dataset.fingerprint != cfg["dataset_fingerprint"]:
@@ -127,10 +127,10 @@ def _validate_approval(path: Path, cfg: Mapping[str, Any], dataset: Dataset) -> 
     if primary is None:
         raise ConsolidationError("Judge approval has no matching frozen primary model")
     try:
-        approval = validate_judge_approval(json.loads(approval_path.read_text()),
+        approval = validate_judge_approval(json.loads(approval_path.read_text(encoding="utf-8")),
             system_prompt=_prompt(cfg, "judge_system", "judge_prompt_file", SYSTEM_PROMPT),
             judge_config=primary, corpus_digest=dataset.fingerprint,
-            heldout_report=json.loads(report_path.read_text()))
+            heldout_report=json.loads(report_path.read_text(encoding="utf-8")))
     except ValueError as exc:
         raise ConsolidationError("Invalid judge acceptance in " + str(path) + ": " + str(exc)) from exc
     return approval
@@ -179,8 +179,8 @@ def read_run_snapshot(path: str | Path, dataset: Dataset | None = None) -> dict:
     still match. An unstarted plan is represented entirely as pending outcomes.
     """
     path = Path(path).resolve()
-    cfg = json.loads((path / "config.frozen.json").read_text())
-    manifest = json.loads((path / "manifest.json").read_text())
+    cfg = json.loads((path / "config.frozen.json").read_text(encoding="utf-8"))
+    manifest = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
     plan = read_jsonl(path / "plan.jsonl")
     if digest(cfg) != manifest["config_sha256"]:
         raise ConsolidationError("Frozen configuration hash mismatch in " + str(path))
@@ -238,7 +238,7 @@ def read_run_snapshot(path: str | Path, dataset: Dataset | None = None) -> dict:
             if returned:
                 identities[p["model_id"]].add(returned)
     endpoints_path = path / "resolved_endpoints.json"
-    endpoints = json.loads(endpoints_path.read_text()) if endpoints_path.exists() else {}
+    endpoints = json.loads(endpoints_path.read_text(encoding="utf-8")) if endpoints_path.exists() else {}
     models = {m["id"]: m for m in cfg["models"]}
     if set(p["model_id"] for p in plan) - set(models):
         raise ConsolidationError("A source plan names a model outside its frozen configuration")
@@ -412,7 +412,7 @@ def consolidate_runs(root: str | Path, out: str | Path, *, all_runs: bool = True
         raise ConsolidationError("Report output must not replace or contain source run directories")
     groups, excluded, cache = defaultdict(list), [], {}
     for path in sources:
-        cfg = json.loads((path / "config.frozen.json").read_text())
+        cfg = json.loads((path / "config.frozen.json").read_text(encoding="utf-8"))
         reason = None
         if cfg.get("is_mock") or cfg.get("mode") == "demo":
             reason = "mock_pipeline_run"

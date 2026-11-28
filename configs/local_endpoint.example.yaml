@@ -2,7 +2,7 @@
 # No model is downloaded, started or replaced automatically.
 schema_version: 1
 mode: pilot
-dataset: ../data/heerbench_v05
+dataset: ../data/heerbench_v06
 prompt_file: ../prompts/generator_system.txt
 seed: 20261127
 repetitions: 1

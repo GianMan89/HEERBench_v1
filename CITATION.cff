@@ -4,10 +4,10 @@ title: HEERBench experiment repository for military command and staff decision s
 type: software
 authors:
   - name: HEERBench contributors
-version: 0.3.0
-date-released: '2026-11-27'
+version: 0.4.2
+date-released: '2026-11-28'
 license: MIT
-abstract: Reproducible independent, reference-assisted and sequential ABF evaluation using the accepted HEERBench adaptation of MA-Bench.
+abstract: Reproducible independent, reference-assisted and sequential ABF evaluation using the pilot-revised HEERBench adaptation of MA-Bench.
 keywords:
   - large language models
   - benchmark testing

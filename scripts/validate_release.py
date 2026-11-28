@@ -6,7 +6,7 @@ import sys
 root = Path(__file__).resolve().parents[1]
 commands = [
     [sys.executable, "-m", "heerbench", "validate"],
-    [sys.executable, "data/heerbench_v05/scripts/validate_dataset.py"],
+    [sys.executable, "data/heerbench_v06/scripts/validate_dataset.py"],
     [sys.executable, "-m", "pytest", "-q"],
 ]
 for command in commands:

@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 from typing import Any
 
 
@@ -37,6 +38,8 @@ def verified_blob_bytes(path: Path, key: str) -> bytes:
     that translation only if the recovered bytes match the recorded SHA-256.
     Never accept missing, unrelated or genuinely corrupted content.
     """
+    if not isinstance(key, str) or not re.fullmatch(r"[0-9a-f]{64}", key):
+        raise ValueError("Invalid content-addressed blob identifier")
     raw = path.read_bytes()
     if hashlib.sha256(raw).hexdigest() == key:
         return raw
@@ -52,7 +55,7 @@ def write_json(path: Path, value: Any) -> None:
 
 def project_root() -> Path:
     for p in (Path.cwd(), *Path.cwd().parents, *Path(__file__).resolve().parents):
-        if (p / "data/heerbench_v05/MANIFEST.sha256").exists():
+        if (p / "data/heerbench_v06/MANIFEST.sha256").exists():
             return p
     raise FileNotFoundError("Run inside the repository, or set an explicit dataset path in configuration.")
 

@@ -38,7 +38,7 @@ def forbid_network_and_credentials(monkeypatch):
 
 @pytest.fixture
 def runner(tmp_path):
-    data = Dataset(ROOT / "data/heerbench_v05")
+    data = Dataset(ROOT / "data/heerbench_v06")
     chain = min(data.chains, key=lambda c: len(data.chain_nodes(c["chain_id"])))
     raw = {
         "mode": "pilot", "dataset": str(data.root), "chain_ids": [chain["chain_id"]],

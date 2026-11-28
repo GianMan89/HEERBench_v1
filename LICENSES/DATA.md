@@ -2,7 +2,7 @@
 
 The original MA-Bench release declares `license: cc-by-4.0` in its supplied README.
 The complete original notice and citation are preserved in
-`data/heerbench_v05/provenance/MA_Bench_README.md`.
+`data/heerbench_v06/provenance/MA_Bench_README.md`.
 
 MA-Bench authors are Rodney Lafuente-Mercado, Robert Sincero, Phil Sage and Yuan Xue.
 The source publication is *MA-Bench: Measuring Operational Planning in Language Models*,

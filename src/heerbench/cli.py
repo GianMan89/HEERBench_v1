@@ -215,7 +215,7 @@ def main(argv=None):
         if getattr(args, 'max_requests', None) is not None and args.max_requests < 1:
             raise ValueError('max-requests must be positive')
         if args.command == 'validate':
-            result = Dataset(args.dataset or project_root() / 'data/heerbench_v05').validate()
+            result = Dataset(args.dataset or project_root() / 'data/heerbench_v06').validate()
         elif args.command == 'models':
             cat = load_catalog(args.catalog)
             ids = resolve_model_ids(cat, group=args.group) if args.group else list(cat['models'])

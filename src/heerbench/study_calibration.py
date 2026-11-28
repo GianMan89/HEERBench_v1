@@ -48,7 +48,7 @@ def _blob_ids(value):
 def _resolved_config(run):
     cfg = deepcopy(run["config"])
     path = run["path"] / "resolved_endpoints.json"
-    endpoints = json.loads(path.read_text()) if path.exists() else {}
+    endpoints = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     for model in cfg["models"] + cfg.get("judge_models", []):
         if model["id"] in endpoints:
             model["base_url"] = endpoints[model["id"]]
@@ -205,7 +205,7 @@ def prepare_study_calibration(segments: list[Path], out: Path) -> dict:
     }
     cfg = deepcopy(first_cfg)
     cfg.update(models=[combined_models[key] for key in sorted(combined_models)],
-               dataset=str(dataset.root), model_repetition_ids={key: sorted(value) for key, value in sorted(repetitions.items())},
+               dataset=str(dataset.root), dataset_fingerprint=dataset.fingerprint, model_repetition_ids={key: sorted(value) for key, value in sorted(repetitions.items())},
                repetitions=max(len(value) for value in repetitions.values()),
                reused_generation_only=True, calibration_only=True, purpose="study_calibration",
                generation_reuse=provenance, is_mock=False)
