@@ -32,8 +32,8 @@ def _field_name(name: Any) -> str:
 def reject_inline_credentials(value: Any, path: str = "configuration") -> None:
     """Reject plaintext credential fields before a configuration is frozen.
 
-    ``api_key_file`` and legacy variable *names* are not credential values. A
-    legacy variable name alone still cannot authenticate an API request.
+    ``api_key_file`` and environment variable *names* are not credential values.
+    An environment variable name alone cannot authenticate an API request.
     """
     if isinstance(value, Mapping):
         for name, item in value.items():

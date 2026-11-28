@@ -72,20 +72,20 @@ def test_study_and_run_locks_protect_against_a_second_owner(tmp_path):
 
 
 @pytest.mark.parametrize("text", ["line one\nline two\n", "Größe – météo\n", "mixed\r\nline\n"])
-def test_canonical_writes_and_legacy_crlf_recovery_preserve_exact_text(tmp_path, text):
+def test_canonical_writes_and_platform_crlf_recovery_preserve_exact_text(tmp_path, text):
     path = tmp_path / "artifact.txt"
     atomic_text(path, text)
     expected = text.encode("utf-8")
     key = hashlib.sha256(expected).hexdigest()
     assert path.read_bytes() == expected
     assert verified_blob_bytes(path, key) == expected
-    legacy = expected.replace(b"\n", b"\r\n")
-    path.write_bytes(legacy)
+    translated = expected.replace(b"\n", b"\r\n")
+    path.write_bytes(translated)
     assert verified_blob_bytes(path, key) == expected
-    assert path.read_bytes() == legacy  # No mutation of an old generation artifact.
+    assert path.read_bytes() == translated  # Integrity recovery never mutates a stored artifact.
 
 
-def test_legacy_recovery_does_not_accept_corruption_or_invalid_ids(tmp_path):
+def test_newline_recovery_does_not_accept_corruption_or_invalid_ids(tmp_path):
     path = tmp_path / "artifact.txt"
     path.write_bytes(b"changed\r\n")
     key = hashlib.sha256(b"original\n").hexdigest()
@@ -95,7 +95,7 @@ def test_legacy_recovery_does_not_accept_corruption_or_invalid_ids(tmp_path):
         verified_blob_bytes(path, "../../outside")
 
 
-def test_store_checks_legacy_blobs_and_rejects_symlink_escape(tmp_path):
+def test_store_checks_translated_blobs_and_rejects_symlink_escape(tmp_path):
     store = Store(tmp_path / "run")
     try:
         original = "Météo\nline two\n"
@@ -182,7 +182,7 @@ def test_request_progress_preserves_stdout_and_keeps_content_private(tmp_path, m
     monkeypatch.setattr("heerbench.credentials.read_api_key", no_network)
     monkeypatch.setattr("heerbench.runner.validate_credentials", lambda model: None)
     monkeypatch.delenv("HEERBENCH_PROGRESS", raising=False)
-    data = Dataset(project_root() / "data/heerbench_v06")
+    data = Dataset(project_root() / "data/heerbench_v1")
     cfg = config(tmp_path, data, models=("A", "B"), mode="pilot")
     cfg["generator_system"] = Path(cfg["prompt_file"]).read_text(encoding="utf-8") + "\nPRIVATE_PROMPT_CONTENT_SENTINEL"
     selection = prepare_study(cfg, tmp_path / "runs", "progress_fixture")

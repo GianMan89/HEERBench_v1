@@ -138,7 +138,7 @@ def load_config(path: str | Path, *, models: list[str] | None = None,
     if cfg["execution"]["transport"] not in {"sync", "batch"}:
         raise ValueError("transport must be sync or batch")
     cfg.setdefault("judge", {"primary": "gpt61_terra", "secondary": "claude_sonnet55", "secondary_fraction": 0.2})
-    cfg["dataset"] = str((base / cfg.get("dataset", "../data/heerbench_v06")).resolve())
+    cfg["dataset"] = str((base / cfg.get("dataset", "../data/heerbench_v1")).resolve())
     cfg["config_source"] = str(path)
     cfg["prompt_file"] = str((base / cfg.get("prompt_file", "../prompts/generator_system.txt")).resolve())
     cfg["judge_prompt_file"] = str((base / cfg.get("judge_prompt_file", "../prompts/judge_system.txt")).resolve())
@@ -147,7 +147,7 @@ def load_config(path: str | Path, *, models: list[str] | None = None,
         m.setdefault("model", m["id"])
         if m.get("api_key_file"):
             m["api_key_file"] = str((credential_root / m["api_key_file"]).resolve())
-        # Legacy environment names are descriptive provenance only; there is no runtime fallback.
+        # Credential environment-variable names are metadata only; no runtime fallback is allowed.
         m.pop("api_key_env", None)
         m["credential_root"] = str(credential_root)
     for m in cfg["models"]:

@@ -20,17 +20,17 @@ from .store import Store
 from .util import canonical, digest, estimated_tokens, project_root, read_jsonl, token_upper_bound, write_json, software_fingerprint
 
 
-def load_run(root: str | Path):
+def load_run(root: str | Path, *, read_only_generation_source: bool = False):
     root = Path(root).resolve()
     cfg = json.loads((root / "config.frozen.json").read_text(encoding="utf-8"))
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     if digest(cfg) != manifest["config_sha256"]:
         raise ValueError("Frozen configuration was edited. Create a new run for protocol changes.")
-    if manifest.get("software_sha256") != software_fingerprint():
+    if not read_only_generation_source and manifest.get("software_sha256") != software_fingerprint():
         raise ValueError("Experiment code changed after planning. Use the original code revision to resume.")
     path = Path(cfg["dataset"])
     if not path.exists():
-        path = project_root() / "data/heerbench_v06"
+        path = project_root() / "data/heerbench_v1"
     dataset = Dataset(path)
     dataset.validate()
     if dataset.fingerprint != cfg["dataset_fingerprint"]:
@@ -294,7 +294,7 @@ class Runner:
             "empty_answer": not bool(response.text.strip()),
             "output_limit_reached": response.finish_reason in {"length", "max_tokens", "MAX_TOKENS", "incomplete"},
             "refusal_or_safety_stop": response.finish_reason in {"content_filter", "SAFETY", "refusal"},
-            "note": "Returned answers are retained and scored once; these flags do not trigger content-based retries."}
+            "note": "These flags do not trigger semantic retries. Judge protocol validation is separate."}
         model = self.model(record["plan"])
         result["cost"] = cost_from_usage(response.usage, model.get("pricing", {}), response.execution_mode).to_dict()
         if not price_is_current(model):
@@ -302,7 +302,10 @@ class Runner:
                                   note="Saved rate card expired before this response; reconcile against the provider invoice")
         state = "succeeded"
         if record["kind"] == "judge":
-            from .judge import JudgeRequest, validate_judgement, score_judgement, JudgeValidationError
+            from .judge import (JudgeRequest, validate_judgement, score_judgement,
+                                JudgeValidationError, MAX_JUDGE_ATTEMPTS)
+            current = self.store.get(record["id"])
+            history = list((current["result"] or {}).get("judge_attempt_history", []))
             contract = JudgeRequest(**json.loads(self.store.get_blob(record["plan"]["judge_contract_blob"])))
             try:
                 judgement = validate_judgement(response.text, contract)
@@ -311,15 +314,29 @@ class Runner:
                 if not result["score"]["scoreable"]:
                     state = "unscorable"
             except JudgeValidationError as exc:
-                self.store.update(record["id"], "failed", result=result,
-                                  error={"kind": "judge_protocol_error", "message": str(exc)})
+                # Retry only malformed protocol responses, never a valid adverse or
+                # unscorable verdict. Identical frozen request, first valid response.
+                error = {"kind": "judge_protocol_error", "message": str(exc)}
+                history.append({"attempt": current["attempts"], "status": "invalid",
+                                "error": error, "response": result.copy()})
+                result["judge_attempt_history"] = history
+                state = "pending" if current["attempts"] < MAX_JUDGE_ATTEMPTS else "failed"
+                # Store raw output and next state atomically in the same journal row.
+                self.store.update(record["id"], state, result=result, error=error)
                 return
+            history.append({"attempt": current["attempts"], "status": state,
+                            "error": None, "response": result.copy()})
+            result["judge_attempt_history"] = history
         self.store.update(record["id"], state, result=result)
 
     def _failure(self, record: dict, exc: ProviderError):
         current = self.store.get(record["id"])
         state = "uncertain" if exc.submission_uncertain else "failed"
-        if exc.retryable and not exc.submission_uncertain and current["attempts"] < self.cfg["execution"]["max_attempts"]:
+        limit = self.cfg["execution"]["max_attempts"]
+        if record["kind"] == "judge":
+            from .judge import MAX_JUDGE_ATTEMPTS
+            limit = min(limit, MAX_JUDGE_ATTEMPTS)
+        if exc.retryable and not exc.submission_uncertain and current["attempts"] < limit:
             state = "pending"
         self.store.update(record["id"], state, error=exc.to_dict())
         return state
@@ -416,8 +433,12 @@ class Runner:
                             if state == "pending":
                                 time.sleep(min(60, max(exc.retry_after or 0, 2 ** self.store.get(record["id"])["attempts"])))
                         else:
-                            self._progress(kind, "request " + self.store.get(record["id"])["state"], record,
-                                           model_ids=model_ids, repetitions=repetitions)
+                            current = self.store.get(record["id"])
+                            phase = "request " + current["state"]
+                            if kind == "judge" and current["state"] == "pending" and (current["error"] or {}).get("kind") == "judge_protocol_error":
+                                from .judge import MAX_JUDGE_ATTEMPTS
+                                phase = f"invalid response; retry queued ({current['attempts']}/{MAX_JUDGE_ATTEMPTS} attempts)"
+                            self._progress(kind, phase, record, model_ids=model_ids, repetitions=repetitions)
                         count += 1
             self.ready(kind, model_ids, repetitions)  # propagate a final failed parent without generating a placeholder
             self.store.export()
@@ -494,7 +515,9 @@ class Runner:
             output = provider.collect_batch(handle, {r["id"]: self.request(r) for r in records})
             for item in output:
                 record = self.store.get(item["request_id"])
-                if record["state"] in {"succeeded", "unscorable", "failed"}:
+                # A pending retry means this batch response was already recorded.
+                # Do not collect it twice after interruption during collection.
+                if record["state"] in {"succeeded", "unscorable", "failed", "pending"}:
                     continue
                 if item["status"] == "succeeded":
                     self._finish(record, item["response"])
@@ -512,7 +535,11 @@ class Runner:
                     raise ValueError("A judge-development fork cannot regenerate its fixed target answers")
                 if not row or row["state"] not in {"uncertain", "failed", "blocked"}:
                     raise ValueError("Only uncertain, failed or blocked requests can be explicitly recovered")
-                if row["result"] and row["result"].get("text"):
+                if row["kind"] == "judge":
+                    from .judge import MAX_JUDGE_ATTEMPTS
+                    if row["attempts"] >= MAX_JUDGE_ATTEMPTS:
+                        raise ValueError("Judge attempt limit reached. Preserve this failed judgement.")
+                if row["result"] and (row["result"].get("text") or row["kind"] == "judge"):
                     raise ValueError("A returned answer cannot be regenerated selectively. Review the retained response.")
                 self.store.event(task_id, "manual_recovery", {"reason": reason, "previous_error": row["error"],
                     "warning": "An uncertain prior attempt may have incurred charges."})

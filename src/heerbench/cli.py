@@ -20,7 +20,7 @@ def _model_options(p):
 
 
 def _study_options(p, *, models=False):
-    p.add_argument('run', nargs='?', type=Path, help='Existing frozen segment (legacy direct mode)')
+    p.add_argument('run', nargs='?', type=Path, help='Existing frozen segment to resume without changing its configuration')
     p.add_argument('--study', help='Incremental study name')
     p.add_argument('--runs-root', type=Path, default=Path('runs'))
     if models:
@@ -215,7 +215,7 @@ def main(argv=None):
         if getattr(args, 'max_requests', None) is not None and args.max_requests < 1:
             raise ValueError('max-requests must be positive')
         if args.command == 'validate':
-            result = Dataset(args.dataset or project_root() / 'data/heerbench_v06').validate()
+            result = Dataset(args.dataset or project_root() / 'data/heerbench_v1').validate()
         elif args.command == 'models':
             cat = load_catalog(args.catalog)
             ids = resolve_model_ids(cat, group=args.group) if args.group else list(cat['models'])

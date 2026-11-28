@@ -119,7 +119,7 @@ class FakeProvider(Provider):
 
 @pytest.fixture(scope="module")
 def data():
-    return Dataset(ROOT / "data/heerbench_v06")
+    return Dataset(ROOT / "data/heerbench_v1")
 
 
 def run_fixture(tmp_path, data, monkeypatch, *, kind="openai_responses", cap=None):

@@ -1,0 +1,48 @@
+{
+  "review_date": "2026-11-28",
+  "scope": "All MA-derived Folgern questions, expected answers, required criteria and linked error checks; ABF construct fit only.",
+  "reviewer_type": "AI-assisted editorial audit; no additional military-expert review claimed",
+  "f_questions_reviewed": 166,
+  "required_criteria_reviewed": 762,
+  "inherited_error_links_reviewed": 229,
+  "unique_inherited_trigger_variants": 110,
+  "local_error_links_reviewed": 390,
+  "source_fidelity_checks": 166,
+  "questions_requiring_change_for_broader_F_definition": 0,
+  "questions_changed": 0,
+  "references_changed": 0,
+  "criteria_changed": 0,
+  "questions_by_scenario": {
+    "C1": 7,
+    "C2": 12,
+    "C3": 15,
+    "C4": 21,
+    "C5": 20,
+    "C6": 22,
+    "C7": 26,
+    "C8": 19,
+    "C9": 10,
+    "C10": 14
+  },
+  "principal_consequence_families": {
+    "coordination_requirement": 28,
+    "information_requirement": 46,
+    "decision_condition": 16,
+    "plan_revision": 9,
+    "resource_preparation": 39,
+    "assessment_specification": 16,
+    "schedule_contingency": 12
+  },
+  "families_are": "Descriptive review annotations only, neither mutually exclusive military functions nor new experimental factors.",
+  "baseline_all_ma_question_records_sha256": "b8031e7677adaf03be3ad686de72f0db546919532e34b425cbbd83385558abeb",
+  "baseline_f_question_records_sha256": "8568cae4955ff126889a89ba213d7937c2dc1c32d82253d711f1a1ae1e786e51",
+  "basis": {
+    "document": "U-Mappe zu HDv 100-100.pdf",
+    "pdf_page": 106,
+    "printed_page": "A 3 III 1-2",
+    "section": "b. Hinweise zum Vorgehen",
+    "source_type": "historical military teaching document"
+  },
+  "recommendation": "Retain all accepted MA-derived questions and criteria. Clarify the shared definition and report the observed concentration on staff-support consequences.",
+  "fingerprint_note": "The baseline record hashes precede release-metadata normalization. validation/ma_content_preservation.json defines and verifies the unchanged scientific-field projection for all 488 MA-derived questions."
+}

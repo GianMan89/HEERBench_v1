@@ -1,7 +1,6 @@
 """Release archives exclude local outputs and credentials, without paid calls."""
 from __future__ import annotations
 
-import hashlib
 import importlib.util
 from pathlib import Path
 import zipfile
@@ -38,6 +37,8 @@ def test_release_excludes_credentials_and_replaces_keys_without_reading_them(tmp
         ".git/config", ".venv/lib/a.py", "src/heerbench/__pycache__/a.pyc",
         "tests/.pytest_cache/result", "docs/reports/private.md", "docs/secrets/custom.txt",
         "scripts/old_archive.zip", "scratch.txt", "private_notes/confidential.md",
+        "data/heerbench_v1/provenance/c11/originals/Unterrichtsmappe_Taktik.pdf",
+        "docs/U-Mappe zu HDv 100-100.pdf", "data/MANIFEST.sha256",
     ] + list(packager.KEY_PLACEHOLDERS) + ["secrets/custom_route.txt"]
     for name in excluded:
         write(root, name, marker)
@@ -54,8 +55,7 @@ def test_release_excludes_credentials_and_replaces_keys_without_reading_them(tmp
     result = packager.package_release(root, tmp_path / "release.zip")
     with zipfile.ZipFile(result["archive"]) as archive:
         names = set(archive.namelist())
-        assert names == {f"project/{name}" for name in included + list(packager.KEY_PLACEHOLDERS)
-                         + ["RELEASE_MANIFEST.sha256"]}
+        assert names == {f"project/{name}" for name in included + list(packager.KEY_PLACEHOLDERS)}
         assert all(marker.encode() not in archive.read(name) for name in names)
         for name in packager.KEY_PLACEHOLDERS:
             assert archive.read(f"project/{name}") == b""
@@ -64,20 +64,16 @@ def test_release_excludes_credentials_and_replaces_keys_without_reading_them(tmp
     assert (root / "secrets/openai.key").read_text() == marker
 
 
-def test_release_manifest_and_archive_are_deterministic(tmp_path):
+def test_release_archive_is_deterministic_without_checksum_inventory(tmp_path):
     root = tmp_path / "project"
-    write(root, "src/heerbench/__init__.py", "VERSION = '0.2'\n")
+    write(root, "src/heerbench/__init__.py", "VERSION = '1.0.0'\n")
     write(root, "RELEASE_MANIFEST.sha256", "stale manifest\n")
     first = packager.package_release(root, tmp_path / "first.zip")
     second = packager.package_release(root, tmp_path / "second.zip")
     assert first["sha256"] == second["sha256"]
     with zipfile.ZipFile(first["archive"]) as archive:
-        lines = archive.read("project/RELEASE_MANIFEST.sha256").decode().splitlines()
-        assert len(lines) == len(archive.namelist()) - 1
-        for line in lines:
-            expected, filename = line.split("  ", 1)
-            assert filename != "RELEASE_MANIFEST.sha256"
-            assert hashlib.sha256(archive.read(f"project/{filename}")).hexdigest() == expected
+        assert not any(name.endswith("MANIFEST.sha256") for name in archive.namelist())
+        assert archive.testzip() is None
 
 
 def test_release_omits_symlinks_to_external_content(tmp_path):

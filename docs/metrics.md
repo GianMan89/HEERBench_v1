@@ -124,12 +124,12 @@ whole scenario blocks with replacement, then samples the paired repetition
 blocks within each drawn scenario with replacement. Every constituent question,
 shared node and chain stays together within the selected block. The 2.5th and
 97.5th percentiles are reported. Individual criteria and shared chain memberships
-are never independent bootstrap draws. A single scenario with a single
-repetition cannot supply a meaningful resampling interval and returns null.
+are never independent bootstrap draws. A single-scenario subset has no scenario-cluster interval, even with several
+repetitions; it returns null. Repetitions quantify variability within that case.
 
 These are descriptive intervals for the fixed benchmark's scenario composition
 and repetitions. They do not establish representative sampling of military
-problems. Sparse repetitions and ten scenarios limit interval stability. No
+problems. Sparse repetitions and eleven scenarios limit interval stability. No
 multiple-comparison-adjusted hypothesis-testing claim is produced automatically.
 
 Run-to-run variability uses the sample standard deviation of per-repetition
@@ -189,6 +189,8 @@ repaired the mistake.
 | `scenario_run_scores.csv` | Stage and B/F scores within each scenario and repetition. |
 | `run_scores.csv` | Scenario-balanced score for each repetition. |
 | `stage_scores.csv` | Mean and run-to-run SD for each stage and condition. |
+| `source_subset_stage_scores.csv` | Separate MA-derived and German-origin stage summaries. |
+| `source_subset_paired_effects.csv` | Source-subset paired contrasts; no scenario-cluster interval for C11 alone. |
 | `paired_effects.csv` | Matched contrasts, coverage and bootstrap intervals. |
 | `chain_scores.csv` | Success and availability of each selected chain. |
 | `chain_scenario_run_scores.csv` | Chain summaries within scenario and repetition. |

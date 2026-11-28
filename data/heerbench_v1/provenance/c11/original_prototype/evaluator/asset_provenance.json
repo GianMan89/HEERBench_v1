@@ -1,0 +1,142 @@
+{
+  "BEF01": {
+    "asset_id": "BEF01",
+    "filename": "BEF01_Brigadebefehl_Text.txt",
+    "role": "gemeinsame fallspezifische Primärquelle",
+    "source": "L, PDF-S. 9–16",
+    "editorial_note": "Gesamter überlieferter achtseitiger Textteil des im Original als Auszug bezeichneten Befehls. Keine grafische Anlage PDF-S.17, keine itemweise Vorselektion. Weiche Trennzeichen entfernt; OCR-Abgleich ausstehend."
+  },
+  "LAG01": {
+    "asset_id": "LAG01",
+    "filename": "LAG01_Lage_Text.txt",
+    "role": "ursprüngliche Lage",
+    "source": "L, PDF-S. 1–5",
+    "editorial_note": "Bearbeitungshinweise PDF-S.6 ausgeschlossen; nicht automatisch für A-Kernitems."
+  },
+  "ERK01": {
+    "asset_id": "ERK01",
+    "filename": "ERK01_Erkundung_Text.txt",
+    "role": "ursprüngliche textliche Erkundung",
+    "source": "L, PDF-S. 7–8",
+    "editorial_note": "Vorrang vor Lösungsauszügen, sofern ausreichend. Original-Jahresüberschrift 91/92 beachten."
+  },
+  "GEL01": {
+    "asset_id": "GEL01",
+    "filename": "GEL01_Tiefenthal_Text.txt",
+    "role": "Geländeersatz ohne eigene Maßnahme",
+    "source": "R, PDF-S. 6–7",
+    "editorial_note": "Keine Halteforderung übernommen."
+  },
+  "GEL02": {
+    "asset_id": "GEL02",
+    "filename": "GEL02_SIMMRINGEN_Text.txt",
+    "role": "Geländeersatz ohne zeitliche Maßnahme",
+    "source": "R, PDF-S. 8",
+    "editorial_note": "Offenhalte-/Schließanordnung ausgeblendet."
+  },
+  "GEL03": {
+    "asset_id": "GEL03",
+    "filename": "GEL03_WEISSER_STEIN_Text.txt",
+    "role": "Geländeersatz ohne Halte-/Kräfteforderung",
+    "source": "R, PDF-S. 11–12",
+    "editorial_note": "Historische Kräftezahl nicht als Pflichtkriterium."
+  },
+  "GEL04": {
+    "asset_id": "GEL04",
+    "filename": "GEL04_STOECKACH_Text.txt",
+    "role": "Geländeersatz mit räumlichen Detailergänzungen",
+    "source": "L, PDF-S. 8; R, PDF-S. 9",
+    "editorial_note": "Konkrete Bedrohungsbewertung separat PRE-F04."
+  },
+  "PRE-B01": {
+    "asset_id": "PRE-B01",
+    "filename": "PRE_B01_Vorarbeiten.txt",
+    "role": "kontrollierte Vorarbeit, nicht fertige Zielantwort",
+    "source": "L, PDF-S. 10–11",
+    "editorial_note": "Identischer Fallinput S1–S4. Keine konkrete Zielmaßnahme aus der Lösung zusätzlich beifügen."
+  },
+  "PRE-B02": {
+    "asset_id": "PRE-B02",
+    "filename": "PRE_B02_Vorarbeiten.txt",
+    "role": "kontrollierte Vorarbeit, nicht fertige Zielantwort",
+    "source": "L, PDF-S. 7; kein Lösungsband erforderlich",
+    "editorial_note": "Identischer Fallinput S1–S4. Keine konkrete Zielmaßnahme aus der Lösung zusätzlich beifügen."
+  },
+  "PRE-B03": {
+    "asset_id": "PRE-B03",
+    "filename": "PRE_B03_Vorarbeiten.txt",
+    "role": "kontrollierte Vorarbeit, nicht fertige Zielantwort",
+    "source": "R, PDF-S. 6–7",
+    "editorial_note": "Identischer Fallinput S1–S4. Keine konkrete Zielmaßnahme aus der Lösung zusätzlich beifügen."
+  },
+  "PRE-B04": {
+    "asset_id": "PRE-B04",
+    "filename": "PRE_B04_Vorarbeiten.txt",
+    "role": "kontrollierte Vorarbeit, nicht fertige Zielantwort",
+    "source": "R, PDF-S. 18–20",
+    "editorial_note": "Identischer Fallinput S1–S4. Keine konkrete Zielmaßnahme aus der Lösung zusätzlich beifügen."
+  },
+  "PRE-B05": {
+    "asset_id": "PRE-B05",
+    "filename": "PRE_B05_Vorarbeiten.txt",
+    "role": "kontrollierte Vorarbeit, nicht fertige Zielantwort",
+    "source": "R, PDF-S. 21–23",
+    "editorial_note": "Identischer Fallinput S1–S4. Keine konkrete Zielmaßnahme aus der Lösung zusätzlich beifügen."
+  },
+  "PRE-B06": {
+    "asset_id": "PRE-B06",
+    "filename": "PRE_B06_Vorarbeiten.txt",
+    "role": "kontrollierte Vorarbeit, nicht fertige Zielantwort",
+    "source": "L, PDF-S. 3–4; R, PDF-S. 1 und 18",
+    "editorial_note": "Identischer Fallinput S1–S4. Keine konkrete Zielmaßnahme aus der Lösung zusätzlich beifügen."
+  },
+  "PRE-F01": {
+    "asset_id": "PRE-F01",
+    "filename": "PRE_F01_Vorarbeiten.txt",
+    "role": "kontrollierte Vorarbeit, nicht fertige Zielantwort",
+    "source": "R, PDF-S. 18",
+    "editorial_note": "Identischer Fallinput S1–S4. Keine konkrete Zielmaßnahme aus der Lösung zusätzlich beifügen."
+  },
+  "PRE-F02": {
+    "asset_id": "PRE-F02",
+    "filename": "PRE_F02_Vorarbeiten.txt",
+    "role": "kontrollierte Vorarbeit, nicht fertige Zielantwort",
+    "source": "R, PDF-S. 8",
+    "editorial_note": "Identischer Fallinput S1–S4. Keine konkrete Zielmaßnahme aus der Lösung zusätzlich beifügen."
+  },
+  "PRE-F03": {
+    "asset_id": "PRE-F03",
+    "filename": "PRE_F03_Vorarbeiten.txt",
+    "role": "kontrollierte Vorarbeit, nicht fertige Zielantwort",
+    "source": "R, PDF-S. 11–12",
+    "editorial_note": "Identischer Fallinput S1–S4. Keine konkrete Zielmaßnahme aus der Lösung zusätzlich beifügen."
+  },
+  "PRE-F04": {
+    "asset_id": "PRE-F04",
+    "filename": "PRE_F04_Vorarbeiten.txt",
+    "role": "kontrollierte Vorarbeit, nicht fertige Zielantwort",
+    "source": "R, PDF-S. 9",
+    "editorial_note": "Identischer Fallinput S1–S4. Keine konkrete Zielmaßnahme aus der Lösung zusätzlich beifügen."
+  },
+  "PRE-F05": {
+    "asset_id": "PRE-F05",
+    "filename": "PRE_F05_Vorarbeiten.txt",
+    "role": "kontrollierte Vorarbeit, nicht fertige Zielantwort",
+    "source": "R, PDF-S. 19",
+    "editorial_note": "Identischer Fallinput S1–S4. Keine konkrete Zielmaßnahme aus der Lösung zusätzlich beifügen."
+  },
+  "PRE-F06": {
+    "asset_id": "PRE-F06",
+    "filename": "PRE_F06_Vorarbeiten.txt",
+    "role": "kontrollierte Vorarbeit, nicht fertige Zielantwort",
+    "source": "R, PDF-S. 21–23",
+    "editorial_note": "Identischer Fallinput S1–S4. Keine konkrete Zielmaßnahme aus der Lösung zusätzlich beifügen."
+  },
+  "PRE-B07": {
+    "asset_id": "PRE-B07",
+    "filename": "PRE_B07_Vorarbeiten.txt",
+    "role": "kontrollierte Vorarbeit, nicht fertige Zielantwort",
+    "source": "L, PDF-S. 10–11; R, PDF-S. 1 und 19",
+    "editorial_note": "Identischer Fallinput S1–S4. Keine konkrete Zielmaßnahme aus der Lösung zusätzlich beifügen."
+  }
+}

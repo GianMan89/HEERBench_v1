@@ -82,6 +82,14 @@ def markdown_report(report: Mapping[str, Any]) -> str:
     out.append(_table(["Model", "Condition", "Stage", "Observed criterion score", "Lower-bound criterion score", "Run SD", "Fully correct, lower bound", "Any material error, observed"], [
         [r["model_id"], r["condition"], r["stage"], _pct(r["criterion_score_observed"]), _pct(r["criterion_score_lower_bound"]), _pct(r["criterion_score_lower_bound_run_sd"]), _pct(r["fully_correct_lower_bound"]), _pct(r["any_error_observed"])]
         for r in report["stage_scores"]]))
+    if report.get("source_subset_stage_scores"):
+        out += ["\n## Source subsets\n",
+                "The following BF scores retain the same question, stage and scenario weighting within each source subset. The combined score above averages scenarios, not the subset means. A subset containing one German scenario supports a case-specific result, not a national-doctrine comparison. Its repetition SD describes repeated generation on that case.\n",
+                _table(["Source corpus", "Scenarios", "Model", "Condition", "Observed criterion score", "Lower-bound criterion score", "Run SD"], [
+                    [r["source_corpus"], r["n_scenarios"], r["model_id"], r["condition"],
+                     _pct(r["criterion_score_observed"]), _pct(r["criterion_score_lower_bound"]),
+                     _pct(r["criterion_score_lower_bound_run_sd"])]
+                    for r in report["source_subset_stage_scores"] if r["stage"] == "BF"])]
     out += ["\n## Paired condition differences\n",
             "The table shows the availability-adjusted difference of lower-bound criterion scores for BF in percentage points. This difference is not itself a bound on the unknown complete-data effect. The full CSV additionally reports B and F, complete-case criterion differences and fully-correct differences. Positive oracle-minus-sequential values favour expert preceding answers. The contrast changes the complete preceding answer, including phrasing and completeness, and does not identify an error-only causal effect.\n"]
     rows = [r for r in report["paired_effects"] if r["stage"] == "BF" and r["metric"] == "criterion_score_lower_bound"]

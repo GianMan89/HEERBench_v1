@@ -1,0 +1,35 @@
+﻿original_item_id,original_subset,original_stage,decision,new_question_ids,rationale
+A01,core,A,adapted,HB-C11-A001,"Translated, made compatible with all E1/E2/E3 conditions and linked into a complete chain; original solution content preserved."
+A02,core,A,adapted,HB-C11-A002,"Translated, made compatible with all E1/E2/E3 conditions and linked into a complete chain; original solution content preserved."
+A03,core,A,adapted,HB-C11-A003,"Translated, made compatible with all E1/E2/E3 conditions and linked into a complete chain; original solution content preserved."
+A04,core,A,excluded_from_core,,No complete solution-grounded communications ABF chain was established; retained in original prototype provenance only.
+A05,core,A,adapted,HB-C11-A004,"Translated, made compatible with all E1/E2/E3 conditions and linked into a complete chain; original solution content preserved."
+A06,core,A,excluded_from_core,,No complete solution-grounded logistics-timing ABF chain was established; retained in original prototype provenance only.
+A07,core,A,merged,HB-C11-A002,Integrated with A02 to avoid duplicating the same brigade/division intent premises.
+B01,core,B,adapted,HB-C11-B001,"Translated, made compatible with all E1/E2/E3 conditions and linked into a complete chain; original solution content preserved."
+B02,core,B,reclassified_and_linked,HB-C11-A013,"The reconnaissance already states the stream obstacle assessment, so it becomes an A premise in a position-suitability chain."
+B03,core,B,adapted,HB-C11-B005,"Translated, made compatible with all E1/E2/E3 conditions and linked into a complete chain; original solution content preserved."
+B04,core,B,adapted,HB-C11-B009,"Translated, made compatible with all E1/E2/E3 conditions and linked into a complete chain; original solution content preserved."
+B05,core,B,adapted,HB-C11-B004,"Translated, made compatible with all E1/E2/E3 conditions and linked into a complete chain; original solution content preserved."
+B06,core,B,adapted,HB-C11-B003,"Translated, made compatible with all E1/E2/E3 conditions and linked into a complete chain; original solution content preserved."
+B07,core,B,adapted,HB-C11-B002,Preserves both preparation readiness and required battle effect from the authoritative essential-contribution paragraph.
+F01,core,F,adapted,HB-C11-F001,"Translated, made compatible with all E1/E2/E3 conditions and linked into a complete chain; original solution content preserved."
+F02,core,F,adapted,HB-C11-F004,"Translated, made compatible with all E1/E2/E3 conditions and linked into a complete chain; original solution content preserved."
+F03,core,F,adapted,HB-C11-F005,Preserves the authoritative woodland-retention solution and company-strength statement; removes the prototype prohibition on exact force level.
+F04,core,F,adapted,HB-C11-F006,"Translated, made compatible with all E1/E2/E3 conditions and linked into a complete chain; original solution content preserved."
+F05,core,F,adapted,HB-C11-F007,"Translated, made compatible with all E1/E2/E3 conditions and linked into a complete chain; original solution content preserved."
+F06,core,F,adapted,HB-C11-F002,"Translated, made compatible with all E1/E2/E3 conditions and linked into a complete chain; original solution content preserved."
+K01,control,,auxiliary_only,,Controls and multiple-choice companions are outside the common open-response ABF-chain experiment and counts.
+K02,control,,auxiliary_only,,Controls and multiple-choice companions are outside the common open-response ABF-chain experiment and counts.
+K03,control,,auxiliary_only,,Controls and multiple-choice companions are outside the common open-response ABF-chain experiment and counts.
+K04,control,,auxiliary_only,,Controls and multiple-choice companions are outside the common open-response ABF-chain experiment and counts.
+K05,control,,auxiliary_only,,Controls and multiple-choice companions are outside the common open-response ABF-chain experiment and counts.
+K06,control,,auxiliary_only,,Controls and multiple-choice companions are outside the common open-response ABF-chain experiment and counts.
+K07,control,,auxiliary_only,,Controls and multiple-choice companions are outside the common open-response ABF-chain experiment and counts.
+K08,control,,auxiliary_only,,Controls and multiple-choice companions are outside the common open-response ABF-chain experiment and counts.
+X-A03,format_companion,A,auxiliary_only,,Controls and multiple-choice companions are outside the common open-response ABF-chain experiment and counts.
+X-A04,format_companion,A,auxiliary_only,,Controls and multiple-choice companions are outside the common open-response ABF-chain experiment and counts.
+X-B02,format_companion,B,auxiliary_only,,Controls and multiple-choice companions are outside the common open-response ABF-chain experiment and counts.
+X-B05,format_companion,B,auxiliary_only,,Controls and multiple-choice companions are outside the common open-response ABF-chain experiment and counts.
+X-F02,format_companion,F,auxiliary_only,,Controls and multiple-choice companions are outside the common open-response ABF-chain experiment and counts.
+X-F06,format_companion,F,auxiliary_only,,Controls and multiple-choice companions are outside the common open-response ABF-chain experiment and counts.

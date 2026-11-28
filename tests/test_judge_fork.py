@@ -103,6 +103,32 @@ class JudgeForkTests(unittest.TestCase):
         self.assertEqual(template['configuration_sha256'], judge_configuration_digest(
             self.prompt.read_text(), primary, cfg['dataset_fingerprint']))
 
+    def test_completed_generation_from_previous_software_revision(self):
+        source_runner = Runner(self.source)
+        panel = self.root/'panel'
+        try:
+            prepare_validation(source_runner, panel, n=8, development_n=2)
+            original_rows = source_runner.store.rows('generation')
+        finally:
+            source_runner.close()
+        manifest = json.loads((self.source/'manifest.json').read_text())
+        manifest['software_sha256'] = '0' * 64
+        write_json(self.source/'manifest.json', manifest)
+        with self.assertRaises(ValueError):
+            load_run(self.source)
+        snapshots = {name:(self.source/name).read_bytes()
+                     for name in ('manifest.json','config.frozen.json','plan.jsonl','journal.sqlite')}
+        fork_judge_run(self.source, self.out, self.prompt)
+        for name, content in snapshots.items():
+            self.assertEqual((self.source/name).read_bytes(), content)
+        fork_runner = Runner(self.out)
+        try:
+            self.assertEqual(fork_runner.store.rows('generation'), original_rows)
+            self.assertEqual(fork_runner.store.rows('judge'), [])
+            self.assertEqual(prepare_judges(fork_runner, validation_selection=panel/'selection.private.json')['new_judge_requests'], 8)
+        finally:
+            fork_runner.close()
+
     def test_pending_source_request_prevents_a_fork(self):
         store = Store(self.source)
         store.update(store.rows('generation')[0]['id'], 'pending')

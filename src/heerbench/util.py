@@ -32,10 +32,10 @@ def atomic_text(path: Path, text: str) -> None:
 
 
 def verified_blob_bytes(path: Path, key: str) -> bytes:
-    """Return exact original UTF-8 bytes, including for legacy Windows writes.
+    """Return exact original UTF-8 bytes after verifying the content address.
 
-    Older versions used platform newline translation when saving blobs. Undo
-    that translation only if the recovered bytes match the recorded SHA-256.
+    Some Windows text tools translate line endings. Accept a reverse
+    translation only if the recovered bytes match the recorded SHA-256.
     Never accept missing, unrelated or genuinely corrupted content.
     """
     if not isinstance(key, str) or not re.fullmatch(r"[0-9a-f]{64}", key):
@@ -55,7 +55,7 @@ def write_json(path: Path, value: Any) -> None:
 
 def project_root() -> Path:
     for p in (Path.cwd(), *Path.cwd().parents, *Path(__file__).resolve().parents):
-        if (p / "data/heerbench_v06/MANIFEST.sha256").exists():
+        if (p / "data/heerbench_v1/reference/questions.jsonl").exists():
             return p
     raise FileNotFoundError("Run inside the repository, or set an explicit dataset path in configuration.")
 

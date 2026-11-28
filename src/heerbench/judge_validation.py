@@ -15,7 +15,7 @@ import random
 import re
 from typing import Any, Iterable, Mapping, Sequence
 
-from .judge import PROMPT_VERSION, build_judge_request
+from .judge import MAX_JUDGE_ATTEMPTS, PROMPT_VERSION, build_judge_request
 
 LABELS = {"positive": {"satisfied", "not_satisfied", "unscorable"},
           "local_error": {"error_present", "error_absent", "unscorable"},
@@ -103,7 +103,7 @@ def question_groups(questions: Mapping[str, Mapping], chains: Sequence[Mapping] 
     return result
 
 
-def _balanced_pick(records: Sequence[dict], n: int, seed: int) -> list[dict]:
+def _balanced_pick(records: Sequence[dict], n: int, seed: int, *, cover_case_stage=False) -> list[dict]:
     """Greedy marginal balancing, with question diversity before repeated answers.
 
     Marginal balance is attempted for case, ABF stage, model and condition. It does
@@ -127,6 +127,11 @@ def _balanced_pick(records: Sequence[dict], n: int, seed: int) -> list[dict]:
     qmap = {q: i for i, q in enumerate(sorted({r['question_id'] for r in pool}))}
     qcodes = np.asarray([qmap[r['question_id']] for r in pool], dtype=np.int32)
     used_questions = np.zeros(len(qmap), dtype=bool)
+    pair_levels = {value: i for i, value in enumerate(sorted({
+        (str(r['case_id']), str(r['abf_stage'])) for r in pool}))}
+    pair_codes = np.asarray([pair_levels[(str(r['case_id']), str(r['abf_stage']))]
+                             for r in pool], dtype=np.int32)
+    used_pairs = np.zeros(len(pair_levels), dtype=bool)
     available = np.ones(len(pool), dtype=bool)
     chosen = []
     for _ in range(n):
@@ -146,11 +151,17 @@ def _balanced_pick(records: Sequence[dict], n: int, seed: int) -> list[dict]:
             scores = summed
         scores += compensation
         scores += (~used_questions[qcodes]) * 10
+        # When the declared sample can cover every available case/stage pair,
+        # guarantee that coverage before filling the remaining balanced slots.
+        # This depends only on metadata, never on the quality or judge scores.
+        if cover_case_stage and n >= len(pair_levels):
+            scores += (~used_pairs[pair_codes]) * 100
         scores[~available] = -np.inf
         index = int(np.argmax(scores))
         row = pool[index]
         chosen.append(row)
         used_questions[qcodes[index]] = True
+        used_pairs[pair_codes[index]] = True
         available[index] = False
         for f in fields:
             counts[f][codes[f][index]] += 1
@@ -205,7 +216,9 @@ def select_validation_sample(
             continue
         dev_cases = {r["case_id"] for g in picked for r in by_group[g]}
         held_cases = {r["case_id"] for g in held for r in by_group[g]}
-        score = (len(dev_cases) + len(held_cases), -abs(cap - target_pool), -len(picked))
+        held_pairs = {(r["case_id"], r["abf_stage"]) for g in held for r in by_group[g]}
+        score = (len(held_pairs), len(held_cases), len(dev_cases),
+                 -abs(cap - target_pool), -len(picked))
         if best is None or score > best[0]:
             best = (score, set(picked))
     if best is None:
@@ -214,7 +227,8 @@ def select_validation_sample(
     dev_pool = [r for g in ids if g in dev_groups for r in by_group[g]]
     held_pool = [r for g in ids if g not in dev_groups for r in by_group[g]]
     panels = {"development": _balanced_pick(dev_pool, development_n, seed + 1),
-              "heldout": _balanced_pick(held_pool, n - development_n, seed + 2)}
+              "heldout": _balanced_pick(held_pool, n - development_n, seed + 2,
+                                         cover_case_stage=True)}
     assignment = []
     for split, panel in panels.items():
         for r in panel:
@@ -225,16 +239,21 @@ def select_validation_sample(
                                "condition": r["condition"], "repetition": r.get("repetition")})
     diagnostic = {}
     for split, panel in panels.items():
+        represented_pairs = {(r['case_id'], r['abf_stage']) for r in panel}
+        population_pairs = {(r['case_id'], r['abf_stage']) for r in eligible}
         diagnostic[split] = {"answers": len(panel), "empty_answers": sum(not r['text'].strip() for r in panel),
                              "unique_questions": len({r['question_id'] for r in panel}),
                              "groups": len({group_map[r['question_id']] for r in panel}),
                              "strata": {f: dict(sorted(collections.Counter(str(r[f]) for r in panel).items()))
-                                        for f in ("case_id", "abf_stage", "model_id", "condition")}}
+                                        for f in ("case_id", "abf_stage", "model_id", "condition")},
+                             "case_stage_pairs": [list(p) for p in sorted(represented_pairs)],
+                             "absent_population_case_stage_pairs": [list(p) for p in sorted(population_pairs - represented_pairs)]}
     return {"seed": seed, "group_by": group_by, "population_size": len(eligible),
             "population_task_hash": _fingerprint([r['task_id'] for r in eligible]),
             "development": panels["development"], "heldout": panels["heldout"],
             "assignment": assignment, "diagnostics": diagnostic,
             "notes": ["Marginal stratification, not full factorial coverage.",
+                      "Held-out selection prioritizes available scenario/stage coverage when the declared sample is large enough; achieved and absent strata are recorded.",
                       "Development and heldout grouping units are disjoint.",
                       "Connected-component grouping avoids shared-chain leakage; scenario source text may still overlap between disconnected components.",
                       "Use scenario grouping to assess transfer to unseen scenario packets.",
@@ -319,7 +338,7 @@ def export_validation_package(
         for error in req.payload["error_checks"]:
             template.append({"blind_answer_id": a["blind_answer_id"], "item_id": error["error_id"],
                              "kind": error["origin"] + "_error", "statement": error["trigger"], "verdict": "", "comment": ""})
-        prose += [f"\n## {a['blind_answer_id']}\n", f"### Question\n\n{q['question']}\n", f"### Candidate answer\n\n{blind['candidate_answer']}\n", f"### Reference exemplar\n\n{q['expected_answer']}\n", "### Acceptable alternatives\n\n" + "\n".join("- " + x for x in q.get("acceptable_alternatives", [])) + "\n", "### Positive criteria\n\n" + "\n".join(f"- `{c['criterion_id']}` {c['text']} (required={c['required']})" for c in req.payload['positive_criteria']) + "\n", "### Error checks\n\n" + "\n".join(f"- `{e['error_id']}` {e['trigger']} Applicability: {e['applicability']}" for e in req.payload['error_checks']) + "\n", "### Sources\n"]
+        prose += [f"\n## {a['blind_answer_id']}\n", f"### Question\n\n{q['question']}\n", f"### Candidate answer\n\n{blind['candidate_answer']}\n", f"### Reference answer\n\n{q['expected_answer']}\n", f"Reference policy: `{req.payload['reference_policy']}`.\n", "### Acceptable alternatives\n\n" + "\n".join("- " + x for x in q.get("acceptable_alternatives", [])) + "\n", "### Positive criteria\n\n" + "\n".join(f"- `{c['criterion_id']}` {c['text']} (required={c['required']})" for c in req.payload['positive_criteria']) + "\n", "### Error checks\n\n" + "\n".join(f"- `{e['error_id']}` {e['trigger']} Applicability: {e['applicability']}" for e in req.payload['error_checks']) + "\n", "### Sources\n"]
         for source in req.payload['sources']:
             if source.get('scope') == 'complete_scenario_document':
                 if not re.fullmatch(r'C\d+:D\d+', source['doc_id']):
@@ -333,7 +352,7 @@ def export_validation_package(
                           f"[{source['document_title']}](source_documents/{filename}), "
                           f"lines {source['line_start']}–{source['line_end']}\n"]
                 continue
-            prose += [f"**{source['source_link_id']} — {source['document_title']}, lines {source['line_start']}–{source['line_end']}**\n\n{source['source_excerpt']}\n"]
+            prose += [f"**{source['source_link_id']} — {source['document_title']}, lines {source['line_start']}–{source['line_end']} ({source.get('scope', 'reference_excerpt')})**\n\n{source['source_excerpt']}\n"]
     fields = ["blind_answer_id", "item_id", "kind", "statement", "verdict", "comment"]
     dest.mkdir(parents=True, exist_ok=True)
     if full_documents:
@@ -390,6 +409,10 @@ When source-fidelity checks are present, it also links complete scenario documen
 in `source_documents/`. Consult them before calling an additional assertion unsupported
 merely because it is absent from the shorter reference excerpts. The machine-readable
 answer pack includes the same complete documents available to the automated judge.
+A question marked `authoritative_solution` uses the stipulated expert military
+solution as ground truth. Accept equivalent expression and explicit allowed variants,
+not an alternative tactical solution. Passages marked `authoritative_reference`
+are evaluator-only solution material, not model-visible scenario information.
 An extra false scenario claim is assessed by the source-fidelity error check. Useful
 derived consequences and clearly conditional proposals do not need verbatim sources.
 These are lists into the one canonical worksheet, not separate editable label sets.
@@ -404,9 +427,10 @@ verdicts. Use the development-only reporting option during prompt development.
 Once the judge is frozen, complete the held-out assessment. Do not select a prompt
 based on its held-out agreement and then describe that result as held out.
 
-The default workflow uses one judge call per answer, so it does not estimate judge
-repeatability. If additional calls are explicitly requested, report their actual
-count without treating them as new independent answers. Report human–judge
+The default workflow requests one valid judgement per answer. Invalid protocol
+responses may require up to three total attempts, with every response retained.
+These technical retries do not estimate judge repeatability. If additional calls
+are explicitly requested, report their actual count without treating them as new independent answers. Report human–judge
 agreement together with class-specific failure detection, coverage and abstention.
 Criteria within an answer and linked questions are dependent observations. No
 single threshold automatically declares a judge valid.
@@ -599,7 +623,8 @@ def judge_configuration_digest(system_prompt: str, judge_config: Mapping,
     from .model_identity import model_spec
     return _fingerprint({'approval_schema_version': 2, 'system_prompt': system_prompt,
                          'judge_config': model_spec(judge_config), 'corpus_digest': corpus_digest,
-                         'judge_protocol_version': PROMPT_VERSION})
+                         'judge_protocol_version': PROMPT_VERSION,
+                         'max_judge_attempts': MAX_JUDGE_ATTEMPTS})
 
 
 def validate_judge_approval(approval: Mapping, *, system_prompt: str,

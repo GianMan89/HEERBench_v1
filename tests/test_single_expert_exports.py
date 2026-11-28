@@ -63,7 +63,7 @@ def test_single_expert_exports_only_one_blank_human_reference(tmp_path):
     assert 'single-expert comparison' in readme.lower()
     assert '8 generated answers' in readme
     assert '2 for\ndevelopment and 6 held out' in readme
-    assert 'does not estimate judge\nrepeatability' in readme
+    assert 'do not estimate judge repeatability' in ' '.join(readme.split())
     assert '200-answer' not in readme and '150\nanswers' not in readme
 
 

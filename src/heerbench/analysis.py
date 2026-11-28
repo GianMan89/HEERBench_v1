@@ -156,6 +156,7 @@ def join_records(
             "repetition": p["repetition"],
             "question_id": p["question_id"],
             "case_id": q["case_id"],
+            "source_corpus": q.get("source_corpus", "unspecified"),
             "abf_stage": q.get("abf_stage", q.get("stage")),
             "generation_status": gen,
             "judge_status": judge,
@@ -278,7 +279,12 @@ def paired_cluster_bootstrap(
               "n_scenarios": len(values), "n_scenario_repetitions": sum(map(len, values)),
               "bootstrap_resamples": n_resamples, "bootstrap_seed": seed,
               "interval_interpretation": "descriptive paired scenario/repetition cluster bootstrap"}
-    if not values or n_resamples == 0 or (len(values) == 1 and len(values[0]) == 1):
+    if len(values) < 2:
+        result["interval_interpretation"] = (
+            "No scenario-cluster interval with fewer than two scenarios; "
+            "repetition variability is reported separately")
+        return result
+    if n_resamples == 0:
         return result
     rng = random.Random(seed)
     ncase = len(values)
@@ -429,6 +435,19 @@ def analyse(
     scenario_rows = _scenario_run_scores(records)
     runs, summary = _macro_scores(scenario_rows)
     paired = _paired_effects(records, bootstrap, seed)
+    source_summaries, source_pairs = [], []
+    source_membership = defaultdict(set)
+    for row in records:
+        source_membership[row["source_corpus"]].add(row["case_id"])
+    for source_corpus, cases in sorted(source_membership.items()):
+        if source_corpus == "unspecified":
+            continue
+        subset = [r for r in records if r["source_corpus"] == source_corpus]
+        _, subset_summary = _macro_scores(_scenario_run_scores(subset))
+        source_summaries.extend({"source_corpus": source_corpus, "n_scenarios": len(cases), **r}
+                                for r in subset_summary)
+        subset_pairs = paired if len(subset) == len(records) else _paired_effects(subset, bootstrap, seed)
+        source_pairs.extend({"source_corpus": source_corpus, **r} for r in subset_pairs)
     chain_rows, transitions, chain_summary = _chain_and_transition_scores(records, chains, dependencies, selected_chain_ids)
     coverage_groups: dict[tuple[Any, ...], list[Mapping[str, Any]]] = defaultdict(list)
     for row in records:
@@ -436,7 +455,7 @@ def analyse(
     coverage = [{"model_id": m, "condition": c, **_group_summary(rr)} for (m, c), rr in sorted(coverage_groups.items())]
     repetition_counts = {m: len({r["repetition"] for r in records if r["model_id"] == m}) for m in sorted({r["model_id"] for r in records})}
     warnings = [
-        "Confidence intervals describe resampling of this fixed benchmark's scenarios and repetition blocks; the ten inherited scenarios are not a random sample of military staff work.",
+        "Confidence intervals describe resampling of this fixed benchmark's scenarios and repetition blocks; these scenarios are not a random sample of military staff work.",
         "Shared nodes and chains do not create independent observations. Node-level scores count each planned question once.",
         "Oracle-minus-sequential is the effect of replacing the entire preceding answer with an expert reference, including correctness, completeness, phrasing and length.",
         "Incorrect-to-incorrect transitions are associations. Attribution of error propagation requires a separate content-linked adjudication.",
@@ -449,6 +468,8 @@ def analyse(
         warnings.append("At least one model has only one repetition; run-to-run variability cannot be estimated for that model.")
     if any(not r["scoreable"] for r in records):
         warnings.append("Some planned outputs are unavailable or unscorable. Complete-case contrasts use a selected subset and must be read with lower-bound contrasts and coverage.")
+    if any(len(cases) == 1 for source, cases in source_membership.items() if source != "unspecified"):
+        warnings.append("A source subset containing one scenario is a case-specific result. Repetitions do not establish generalisation to that source population, and no scenario-cluster interval is reported for it.")
     return {
         "metadata": {
             "analysis_version": "1.0", "is_mock": bool(is_mock),
@@ -457,6 +478,7 @@ def analyse(
             "observed_result_records": len(result_records) - ignored,
             "ignored_nonprimary_judge_records": ignored,
             "scenarios": sorted({r["case_id"] for r in records}),
+            "source_corpora": {source: sorted(cases) for source, cases in sorted(source_membership.items())},
             "models": sorted(repetition_counts), "repetitions_by_model": repetition_counts,
             "bootstrap_resamples": bootstrap, "bootstrap_seed": seed,
             "selected_chain_ids": list(selected_chain_ids) if selected_chain_ids is not None else None,
@@ -471,6 +493,8 @@ def analyse(
         "run_scores": runs,
         "stage_scores": summary,
         "paired_effects": paired,
+        "source_subset_stage_scores": source_summaries,
+        "source_subset_paired_effects": source_pairs,
         "chain_scores": chain_rows,
         "chain_scenario_run_scores": chain_summary,
         "transitions": transitions,

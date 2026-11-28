@@ -55,7 +55,12 @@ def fork_judge_run(source: str | Path, out: str | Path,
     system = prompt_file.read_text(encoding='utf-8')
     if not system.strip():
         raise ValueError('Judge instructions may not be empty')
-    _, source_cfg, _, plan = load_run(source)
+    # A new judge revision may read a historical generation snapshot, but never
+    # resume it under a different software hash. load_run still verifies the
+    # exact corpus fingerprint, frozen configuration and plan hashes.
+    _, source_cfg, dataset, plan = load_run(source, read_only_generation_source=True)
+    from .aggregation import _validate_plan_scope
+    _validate_plan_scope(plan, source_cfg, dataset)
     parent = json.loads((source/'manifest.json').read_text(encoding="utf-8"))
     journal = source/'journal.sqlite'
     if not journal.is_file():
@@ -104,7 +109,9 @@ def fork_judge_run(source: str | Path, out: str | Path,
         'reused_generation_only':True, 'new_target_generation_requests':0,
     }
     cfg = copy.deepcopy(source_cfg)
+    from .judge import PROMPT_VERSION
     cfg.update(judge_system=system, judge_prompt_file=str(prompt_file),
+               judge_protocol_version=PROMPT_VERSION,
                reused_generation_only=True, purpose='judge_development',
                calibration_only=True, generation_reuse=provenance)
     fingerprint = digest(cfg)

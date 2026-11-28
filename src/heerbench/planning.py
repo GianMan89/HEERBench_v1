@@ -16,7 +16,9 @@ def freeze_config(cfg: dict, dataset: Dataset) -> dict:
     qids = sorted(set().union(*(dataset.chain_nodes(c) for c in selected)))
     if cfg["mode"] == "full" and not cfg.get("chain_ids") and len(qids) != len(dataset.questions):
         raise ValueError("Full plan silently lost questions")
+    from .judge import PROMPT_VERSION
     return {**cfg, "selected_chain_ids": selected, "question_ids": qids,
+            "judge_protocol_version": PROMPT_VERSION,
             "dataset_fingerprint": dataset.fingerprint,
             "generator_system": cfg.get("generator_system") or Path(cfg["prompt_file"]).read_text(encoding="utf-8"),
             "judge_system": cfg.get("judge_system") or Path(cfg["judge_prompt_file"]).read_text(encoding="utf-8"),

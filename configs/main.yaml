@@ -1,6 +1,6 @@
 schema_version: 2
 mode: full
-dataset: ../data/heerbench_v06
+dataset: ../data/heerbench_v1
 model_catalog: provider_catalog.yaml
 seed: 20261127
 repetitions: 3

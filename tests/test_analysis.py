@@ -91,6 +91,50 @@ def test_scenario_macro_does_not_give_large_scenario_extra_weight():
     assert report["coverage"][0]["criterion_score_lower_bound"] == 0.1
 
 
+def test_source_subsets_preserve_scenario_weighting_and_single_case_limits():
+    questions, plan, results = [], [], []
+    cases = [("C1", "ma_bench", 1, .9), ("C2", "ma_bench", 9, .1),
+             ("C11", "deu_htw9293", 4, .8)]
+    for case, source, n, base_score in cases:
+        for stage in ("B", "F"):
+            for j in range(n):
+                q = {"question_id": f"{case}{stage}{j}", "case_id": case,
+                     "abf_stage": stage, "source_corpus": source}
+                questions.append(q)
+                for rep in (1, 2):
+                    for condition, delta in (("E1", 0), ("E2", .05), ("E3", -.05)):
+                        rid = f"{q['question_id']}_{condition}_{rep}"
+                        plan.append({**q, "request_id": rid, "model_id": "m",
+                                     "condition": condition, "repetition": rep})
+                        results.append({"request_id": rid, "generation_status": "succeeded",
+                                        "judge_status": "succeeded", "criterion_score": base_score + delta,
+                                        "fully_correct": False, "has_error": False})
+    report = analyse(plan, results, questions, [], [], bootstrap=20)
+    overall = next(r for r in report["stage_scores"] if r["condition"] == "E1" and r["stage"] == "BF")
+    assert overall["criterion_score_observed"] == pytest.approx(.6)
+    subsets = {r["source_corpus"]: r for r in report["source_subset_stage_scores"]
+               if r["condition"] == "E1" and r["stage"] == "BF"}
+    assert subsets["ma_bench"]["criterion_score_observed"] == pytest.approx(.5)
+    assert subsets["ma_bench"]["n_scenarios"] == 2
+    assert subsets["deu_htw9293"]["criterion_score_observed"] == pytest.approx(.8)
+    assert subsets["deu_htw9293"]["n_scenarios"] == 1
+    assert report["metadata"]["source_corpora"] == {"ma_bench": ["C1", "C2"], "deu_htw9293": ["C11"]}
+    german_contrasts = [r for r in report["source_subset_paired_effects"]
+                       if r["source_corpus"] == "deu_htw9293"]
+    assert german_contrasts
+    assert all(r["ci_low"] is None and r["ci_high"] is None for r in german_contrasts)
+    assert all(r["n_scenario_repetitions"] == 2 for r in german_contrasts)
+    assert "deu_htw9293" in markdown_report(report)
+
+
+def test_repeated_outputs_do_not_create_multiple_independent_scenarios():
+    result = paired_cluster_bootstrap({"C11": {1: .2, 2: .4, 3: .3}}, n_resamples=100)
+    assert result["estimate"] == pytest.approx(.3)
+    assert result["ci_low"] is None and result["ci_high"] is None
+    assert result["n_scenarios"] == 1
+    assert "fewer than two scenarios" in result["interval_interpretation"]
+
+
 def test_unscorable_judgement_has_no_observed_score():
     q, _, _, plan, results = fixture()
     r = next(r for r in results if r["request_id"] == "E1_a1")

@@ -1,0 +1,37 @@
+{
+  "dataset_version": "1.0.0",
+  "source_groups": [
+    {
+      "id": "ma_bench",
+      "cases": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "original_release": "MA-Bench v1.0.0",
+      "original_items": 1257,
+      "original_documents": 112,
+      "retained_original_items": 849,
+      "manifest": "MA_Bench_MANIFEST.json",
+      "final_item_ledger": "../reference/item_ledger.jsonl"
+    },
+    {
+      "id": "deu_htw9293",
+      "cases": [
+        "C11"
+      ],
+      "source_registry": "c11/source_registry.json",
+      "prototype_disposition": "c11/prototype_item_disposition.csv",
+      "reference_authority": "Taktikzentrum des Heeres original solution",
+      "publication_permission": "Study owner confirmed 2026-11-28 for the exercise PDFs and derived material; full teaching manual not distributed"
+    }
+  ],
+  "authoring": "AI-assisted construction, project military review and deterministic integrity checks. These are distinct from expert judge-validation labels and empirical model results."
+}

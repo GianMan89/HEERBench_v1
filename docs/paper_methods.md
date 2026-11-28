@@ -1,92 +1,65 @@
-# Methods text to adapt after the pilot
+# Manuscript method text
 
-The following is a protocol description. Replace planned settings with the actual
-frozen experimental configuration and add the observed judge-validation results
-before presenting it as a completed empirical study.
+## Corpus and task construction
 
-The HEERBench adaptation comprises 488 questions in ten MA-Bench scenarios
-with 112 source documents. Of 1,257 original rubric items, 201 were excluded during screening and 207 during construction and consolidation, leaving 735 positive foundations and 114 negative checks (849 retained original items). The questions consist of 175 information-identification
-tasks, 147 assessment tasks and 166 conclusion tasks. They form 150 complete ABF
-chains with 313 conjunctive parent sets. Questions can belong to several chains.
-Each question is generated once per applicable experimental condition, model and
-repetition, and its response is reused wherever that question occurs in the graph.
+HEERBench combines ten scenarios adapted from MA-Bench with an English adaptation
+of the historical German Army exercise *Verteidigung 92/93*. The corpus contains
+522 questions, comprising 189 Identify, 158 Assess and 175 Conclude tasks, organised
+into 159 complete chains. Each question belongs to a complete chain, and shared
+questions retain a single identity. MA-Bench's original reasoning tiers remain
+separate provenance metadata. Its 1,257-item ledger records 849 retained items and
+408 exclusions, while the German prototype has a separate conversion ledger.
 
-Three conditions distinguish independent task performance from the effect of
-preceding analytical outputs. In the independent condition, the model receives
-the original scenario packet and the current question. The reference-assisted
-condition additionally supplies the accepted expected answers to all specified
-direct parent questions. The sequential condition instead supplies the same
-model's corresponding generated answers from the same repetition. Each request
-uses a fresh context. The original scenario packet remains available and unchanged
-in every condition. Supplied parent answers have identical labels across the two
-assisted conditions. A tasks have no parents and are generated once under the
-independent condition. All B and F tasks are evaluated in all three conditions.
+The ABF categories describe the function of an observable answer. Identify retrieves
+supplied information, Assess establishes its significance, and Conclude derives a
+concrete consequence. Consequences include tasks, requirements, options to pursue
+or exclude, and specific information or verification requirements linked to a
+decision. Generic uncertainty alone is insufficient. Each task has a source-linked
+reference, atomic positive criteria and separate material-error checks. The German
+Taktikzentrum solution is authoritative; translation and decomposition preserve its
+military determinations. Different substantive solutions are not substituted as
+acceptable alternatives. Original source scans and aligned translations permit
+inspection of this policy.
 
-The planned full evaluation uses three fresh generations for each model and
-applicable condition. The full corpus requires 1,114 generation requests per model
-and repetition. The default configuration contains eleven target models and
-therefore 36,762 generation requests. Optional frontier profiles can be selected
-separately. The pilot configuration selects two complete chains per scenario
-before observing model performance and uses one repetition, with 168 generation
-requests per selected model. Its default target profiles are Qwen3.5-9B and
-Gemma 4 31B. The final model set,
-provider configurations, output limits, reasoning settings and deviations from the
-planned settings must be reported from the frozen run manifests.
+## Experimental design
 
-Models and repetitions may be collected in separate immutable study segments.
-Global repetition identifiers are retained, and resumed runs do not regenerate
-completed answers. Combined analyses require identical corpus and task subsets,
-condition definitions, generator and judge prompts, global generation settings
-and scoring configurations. Different deployments under one model label and
-overlapping logical observations are rejected. Prices and credential locations
-are excluded from scientific identity. Collection dates and returned model
-identifiers remain part of the record because provider-managed model versions
-may change between sessions.
+Each target model answers the same questions under three conditions. E1 elicits
+independent responses from the complete scenario packet. E2 additionally supplies
+versioned reference answers for the question's direct parents. E3 supplies the same
+model's actual parent answers from the same repetition. All conjunctive parents are
+provided, and each request starts in a fresh context. A tasks are generated once
+and reused at the beginning of E3. The packet remains available in every condition.
+The design requires 1,188 generation requests per model and repetition. The planned
+main evaluation uses three repetitions, with incrementally selectable default and
+frontier model pools. A separate pilot selects two complete chains per scenario
+and one repetition with two models, giving 388 generation requests.
 
-The planned primary judge is GPT-6.1 Terra, with Claude Sonnet 5.5 as the secondary
-judge. Their settings must be confirmed during expert validation. An automated
-judge receives the current question, a candidate answer, accepted
-reference information, atomic assessment criteria, applicable error checks and
-their supporting source passages. Target-model identity and experimental condition
-are withheld. Each criterion and error check requires an explicit verdict.
-Unsupported reference assumptions or defensible alternatives outside the reference
-coverage can be marked unscorable for human review. The software verifies the
-schema, criterion coverage and quoted answer passages before calculating scores.
-Local error checks and inherited MA-Bench negative items are reported separately
-and are not combined into an arbitrary weighted penalty.
+## Scoring and analysis
 
-The proposed judge-validation sample comprises 60 real generated answers,
-including 10 development and 50 held-out answers. Connected question components
-are kept within one partition. One military expert labels each selected criterion
-and error check without target-model identity, experimental-condition metadata
-or automated verdicts. The expert also participated in corpus construction, which
-limits the independence of the reference assessment. Development results may
-inform judge revisions; the chosen prompt and configuration are frozen before
-held-out comparison. Each answer receives one judge call. Agreement rate, Cohen's
-kappa where defined, failure-detection precision/recall/F1, coverage and abstention
-are reported against this single-expert reference, separately by label kind.
-The design provides neither inter-human agreement nor judge-repeatability estimates.
-Its limited sample size and error-category coverage constrain the validation claim;
-criterion decisions within the same answer are not independent validation cases.
+A blinded primary LLM judge evaluates required criteria and applicable errors using
+the reference and source context. Protocol validation checks completeness and exact
+supporting quotations. At most three total attempts are allowed for invalid judge
+responses, and the first valid judgement is retained regardless of score. All
+attempts are logged. Judge preparation uses sixty model answers, partitioned into
+ten development and fifty held-out answers by connected component. One military
+expert supplies the human reference labels. Achieved agreement, coverage and
+class-specific error detection must be reported; inter-human agreement is not
+claimed. A second judge independently scores a preselected twenty-percent sample
+for sensitivity analysis.
 
-The secondary judge scores a balanced 20-percent sample within each target-model/
-global-repetition group as a sensitivity check. This selection precedes inspection
-of primary scores and remains fixed when other models or repetitions are added.
-Agreement between the two LLM judges does not establish correctness independently
-of the expert reference. Actual sample composition, observed agreement, acceptance
-reasoning and deviations must be inserted after the evaluation has been conducted.
+Question and chain success are reported alongside material-error incidence and
+execution/scoring coverage. Paired E2–E3 and E3–E1 contrasts use the same question,
+model and repetition. Aggregation gives stages and scenarios equal weight.
+Combined, MA-only and German-only summaries are retained. The German subset is one
+case and receives no scenario-cluster confidence interval. E2–E3 varies completeness,
+phrasing and salience as well as parent correctness, so it is not interpreted as a
+pure causal effect of one error. Incorrect-parent/incorrect-child associations
+require a separate content-level attribution before being called error propagation.
 
-Question-level scores are aggregated within scenario, stage and repetition before
-macro-averaging. Comparisons between conditions use matched B and F questions.
-Scenario-cluster bootstrap intervals preserve all shared questions and dependency
-relationships within the resampled scenario. Paired repetition blocks remain
-aligned across conditions. Coverage, generation failures, blocked descendants,
-scoring failures and unscorable answers are reported alongside content scores.
-Incorrect-parent/incorrect-child associations are analysed as diagnostic patterns
-and are not automatically classified as propagation of the same error. A difference
-between reference-assisted and sequential performance changes the supplied answer
-as a whole and does not isolate correctness from its completeness or formulation.
+## Status of this text
 
-The protocol does not include source-degradation experiments or reasoning-mode
-ablations. It evaluates bounded analytical outputs and their dependencies. It does
-not establish operational effectiveness or the effectiveness of a human--AI team.
+These paragraphs describe the implemented protocol and intended experiment.
+Replace planned-experiment wording only after collection. Actual models, returned
+versions, collection dates, costs, completed repetitions, validation statistics and
+results must come from the frozen run reports. No such results are supplied by this
+repository release. See `protocol.md`, `judging.md` and `metrics.md` for full details.

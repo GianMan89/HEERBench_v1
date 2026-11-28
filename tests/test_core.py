@@ -23,13 +23,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="module")
 def dataset():
-    return Dataset(ROOT / "data/heerbench_v06")
+    return Dataset(ROOT / "data/heerbench_v1")
 
 
 def config(tmp_path, *, mode="demo", repetitions=1, n_models=1, chain_ids=None):
     raw = {
         "mode": mode,
-        "dataset": str(ROOT / "data/heerbench_v06"),
+        "dataset": str(ROOT / "data/heerbench_v1"),
         "prompt_file": str(ROOT / "prompts/generator_system.txt"),
         "judge_prompt_file": str(ROOT / "prompts/judge_system.txt"),
         "repetitions": repetitions,
@@ -56,23 +56,31 @@ def make_run(tmp_path, dataset, **kwargs):
 
 def test_accepted_dataset_integrity_and_dependency_context_counts(dataset):
     result = dataset.validate()
-    assert result["questions"] == 488
-    assert result["chains"] == 150
-    assert result["scenarios"] == 10
-    assert result["stages"] == {"A": 175, "B": 147, "F": 166}
-    assert result["dependency_sets"] == 313
-    assert len({e["child_id"] for e in dataset.dependencies}) == 313
+    ma = [q for q in dataset.questions if q["case_id"] != "C11"]
+    assert len(ma) == 488
+    assert Counter(q["abf_stage"] for q in ma) == {"A": 175, "B": 147, "F": 166}
+    assert sum(c["case_id"] != "C11" for c in dataset.chains) == 150
+    assert sum(d["case_id"] != "C11" for d in dataset.dependencies) == 313
+    assert result["questions"] == len(dataset.questions)
+    assert result["chains"] == len(dataset.chains)
+    assert result["scenarios"] == 11
+    assert set(dataset.packets) == {f"C{i}" for i in range(1, 12)}
+    assert result["dependency_sets"] == sum(q["abf_stage"] != "A" for q in dataset.questions)
+    assert len({e["child_id"] for e in dataset.dependencies}) == result["dependency_sets"]
     assert all(e["logic"] == "ALL" for e in dataset.dependencies)
-    assert sum(len(q["chain_ids"]) > 1 for q in dataset.questions) == 64
+    assert sum(len(q["chain_ids"]) > 1 for q in ma) == 64
 
 
 def test_full_plan_counts_shared_nodes_once_and_separates_repetitions(tmp_path, dataset):
     dest, manifest = make_run(tmp_path, dataset, mode="full", repetitions=3, n_models=8)
     rows = read_jsonl(dest / "plan.jsonl")
-    assert manifest["n_requests"] == len(rows) == 26_736
-    assert manifest["n_questions"] == 488
-    assert manifest["n_chains"] == 150
-    assert Counter(r["condition"] for r in rows) == {"E1": 11_712, "E2": 7_512, "E3": 7_512}
+    n_a = sum(q["abf_stage"] == "A" for q in dataset.questions)
+    n_bf = len(dataset.questions) - n_a
+    assert manifest["n_requests"] == len(rows) == (n_a + 3 * n_bf) * 8 * 3
+    assert manifest["n_questions"] == len(dataset.questions)
+    assert manifest["n_chains"] == len(dataset.chains)
+    assert Counter(r["condition"] for r in rows) == {
+        "E1": len(dataset.questions) * 24, "E2": n_bf * 24, "E3": n_bf * 24}
     assert len({r["request_id"] for r in rows}) == len(rows)
     by_id = {r["request_id"]: r for r in rows}
     for row in rows:
@@ -96,8 +104,8 @@ def test_full_plan_counts_shared_nodes_once_and_separates_repetitions(tmp_path, 
 def test_pilot_selection_is_reproducible_complete_and_dependency_closed(dataset):
     selected = dataset.select_chains("pilot", per_scenario=2, seed=17)
     assert selected == dataset.select_chains("pilot", per_scenario=2, seed=17)
-    assert len(selected) == 20
-    assert Counter(dataset.by_chain[c]["case_id"] for c in selected) == {f"C{i}": 2 for i in range(1, 11)}
+    assert len(selected) == 2 * len(dataset.packets)
+    assert Counter(dataset.by_chain[c]["case_id"] for c in selected) == {case: 2 for case in dataset.packets}
     qids = set().union(*(dataset.chain_nodes(c) for c in selected))
     assert all(set(dataset.parents.get(q, ())) <= qids for q in qids)
 
@@ -271,7 +279,7 @@ def test_cli_offline_demo_writes_blinded_judgements_and_graph_reports(tmp_path):
 def test_cli_pilot_plan_and_preflight_make_no_network_requests(tmp_path):
     dest = tmp_path / "pilot"
     manifest = cli("plan", "--config", ROOT / "configs/pilot.yaml", "--out", dest)
-    assert manifest["n_chains"] == 20
+    assert manifest["n_chains"] == 22
     assert manifest["is_mock"] is False
     cfg = json.loads((dest / "config.frozen.json").read_text())
     assert cfg["repetitions"] == 1

@@ -2,13 +2,13 @@
 
 Usage from the repository root::
 
-    python scripts/package_release.py --output ../HEERBench_experiments_v0.2.zip
+    python scripts/package_release.py --output ../HEERBench_v1.0.0.zip
 
 Only the documented source/data directories and root publication files are
 eligible. Local runs, reports, environments, caches, symlinks, and credentials
 are excluded. Four EMPTY key-file placeholders are generated directly in the
-archive; their local counterparts are never opened. The archive's SHA-256
-manifest is generated anew, excluding the manifest itself.
+archive; their local counterparts are never opened. The historical teaching
+manual is excluded by filename; keep it outside the repository.
 
 Do not place credentials in source or documentation. This helper protects the
 specified key-file locations and naming conventions, not secrets pasted into
@@ -27,11 +27,11 @@ import zipfile
 
 SOURCE_DIRECTORIES = frozenset({
     "src", "tests", "docs", "configs", "scripts", "examples", "prompts",
-    "data", "LICENSES",
+    "data", "LICENSES", ".github",
 })
 ROOT_FILES = frozenset({
     "README.md", "VALIDATION.md", "CHANGELOG.md", "LICENSE", "NOTICE.md", "CITATION.cff",
-    "pyproject.toml", "constraints.txt", "requirements.txt", ".gitignore",
+    "pyproject.toml", "constraints.txt", "requirements.txt", ".gitignore", ".gitattributes",
 })
 EXCLUDED_DIRECTORY_NAMES = frozenset({
     "runs", "reports", "reviews", "studies", "secrets", ".git", ".venv",
@@ -43,6 +43,10 @@ EXCLUDED_SUFFIXES = frozenset({
     ".key", ".pem", ".p12", ".pfx", ".pyc", ".pyo", ".zip", ".whl",
     ".tar", ".gz", ".bz2", ".xz", ".log", ".tmp", ".swp",
 })
+EXCLUDED_FILENAMES = frozenset({
+    "unterrichtsmappe_taktik.pdf", "u-mappe zu hdv 100-100.pdf",
+    "manifest.sha256", "release_manifest.sha256",
+})
 KEY_PLACEHOLDERS = (
     "secrets/openai.key", "secrets/anthropic.key", "secrets/google.key",
     "secrets/openrouter.key",
@@ -53,7 +57,7 @@ FIXED_TIMESTAMP = (1980, 1, 1, 0, 0, 0)
 def _eligible_file(path: Path) -> bool:
     """Apply case-insensitive secret/output exclusions at every depth."""
     name = path.name.lower()
-    if name == ".env" or name.startswith(".env."):
+    if name in EXCLUDED_FILENAMES or name == ".env" or name.startswith(".env."):
         return False
     if name.startswith(".") or name.endswith("~"):
         return False
@@ -136,12 +140,6 @@ def package_release(root: str | Path, output: str | Path, *,
         entries[path.relative_to(root).as_posix()] = _read_regular_file(path)
     for name in KEY_PLACEHOLDERS:
         entries[name] = b""
-    manifest = "".join(
-        f"{hashlib.sha256(data).hexdigest()}  {name}\n"
-        for name, data in sorted(entries.items())
-    ).encode("utf-8")
-    entries["RELEASE_MANIFEST.sha256"] = manifest
-
     descriptor, temporary = tempfile.mkstemp(prefix=".heerbench-release-", suffix=".tmp",
                                              dir=output.parent)
     os.close(descriptor)

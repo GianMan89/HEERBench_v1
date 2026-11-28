@@ -89,7 +89,7 @@ def _dataset_for(cfg: Mapping[str, Any], dataset: Dataset | None) -> Dataset:
     if dataset is None:
         path = Path(cfg["dataset"])
         if not path.exists():
-            path = project_root() / "data/heerbench_v06"
+            path = project_root() / "data/heerbench_v1"
         dataset = Dataset(path)
     dataset.validate()
     if dataset.fingerprint != cfg["dataset_fingerprint"]:
@@ -468,7 +468,7 @@ def consolidate_runs(root: str | Path, out: str | Path, *, all_runs: bool = True
         label = "protocol_" + group["compatibility_key"][:16]
         lines.append(f"| [{label}]({label}/report.md) | {group['mode']} | {len(group['models'])} | {group['planned_requests']} | {group['source_runs']} | {'All source runs' if group['judge_validated_for_publication'] else 'Provisional'} |")
     lines += ["", f"Explicitly excluded runs: {len(excluded)}. Reasons are recorded in index.json.", "",
-              "The source-run ledger retains collection dates, frozen plan/configuration hashes, software versions, model identities, repetition IDs, coverage and the recorded human-reference basis for judge calibration. See each report for single-expert or two-expert reference scope; legacy records do not imply a reviewer count."]
+              "The source-run ledger retains collection dates, frozen plan/configuration hashes, software versions, model identities, repetition IDs, coverage and the recorded human-reference basis for judge calibration. See each report for single-expert or two-expert reference scope; records without review metadata do not imply a reviewer count."]
     (out / "index.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return {"index_json": str(out / "index.json"), "index_markdown": str(out / "index.md"),
             "protocol_groups": len(index["groups"]), "groups": index["groups"], "excluded_runs": excluded}

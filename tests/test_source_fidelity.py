@@ -1,4 +1,4 @@
-"""Regression checks for fair, source-complete error assessment in dataset v0.6."""
+"""Regression checks for fair, source-complete error assessment in the common corpus."""
 import copy
 import csv
 import json
@@ -93,12 +93,13 @@ def test_ambiguous_source_fidelity_is_unscorable_not_a_false_error():
 
 
 def test_dataset_exposes_complete_unchanged_model_visible_documents_only():
-    dataset = Dataset(ROOT / "data/heerbench_v06")
+    dataset = Dataset(ROOT / "data/heerbench_v1")
     for case in sorted(dataset.packets):
         q = next(q for q in dataset.questions if q["case_id"] == case)
         sources = dataset.judge_sources(q["question_id"])
         complete = [s for s in sources if s.get("scope") == "complete_scenario_document"]
-        documents = [d for d in dataset.documents if d["case_id"] == case]
+        documents = [d for d in dataset.documents if d["case_id"] == case
+                     and d.get("model_visible", True)]
         assert len(complete) == len(documents)
         assert {s["source_excerpt"] for s in complete} == {d["text"] for d in documents}
         assert all(s["source_excerpt"] in dataset.packets[case] for s in complete)

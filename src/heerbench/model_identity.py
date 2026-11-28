@@ -13,7 +13,7 @@ _MODEL_DESCRIPTIVE_FIELDS = {
     "architecture", "total_parameters_billions", "active_parameters_billions",
     "native_context_tokens", "cache", "timeout_seconds", "tokenizer_file",
     "pricing_valid_until", "pricing_verified_on", "endpoint_snapshot",
-    "supported_parameters", "native_batch_supported", "legacy_profile",
+    "supported_parameters", "native_batch_supported",
 }
 
 

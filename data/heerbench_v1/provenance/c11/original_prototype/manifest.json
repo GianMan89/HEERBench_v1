@@ -1,0 +1,44 @@
+{
+  "version": "0.4.0-pilot",
+  "created": "2026-11-28",
+  "package_type": "complete consolidated package",
+  "source_basis": "conversation-defined v0.3 plus A07/B07 from v0.3.1; reconstructed content, no asserted binary diff against prior ZIPs",
+  "counts": {
+    "core": 20,
+    "A": 7,
+    "B": 7,
+    "F": 6,
+    "controls": 8,
+    "MC_companions": 6,
+    "total_tasks": 34,
+    "MC_position_variants": 24
+  },
+  "core_max_points": {
+    "A": 28,
+    "B": 28,
+    "F": 24,
+    "sum_raw_only": 80
+  },
+  "supports": {
+    "general_raw_pages": 355,
+    "curated_passages": 8,
+    "S4_modules": 7
+  },
+  "modes": {
+    "A": "fully assembled, no storage instruction",
+    "B": "separate task, common instruction, required case files",
+    "C": "A plus resolved JSON output/storage contract"
+  },
+  "evaluation": {
+    "manual": true,
+    "preassembled_machine_templates": 58,
+    "candidate_answer_required": true,
+    "offline_capture_assembly_validation_reporting": true,
+    "optional_API_adapter": "user-configured Chat-Completions-compatible endpoint; S2/S4 pipeline only",
+    "S1_S3_tools_provided": false
+  },
+  "case_source_A": "BEF01 only for all 7 A-core items",
+  "pilot_status": "independent domain and judge validation pending",
+  "offline_tests_passed": 112,
+  "live_model_or_API_tests_performed": false
+}

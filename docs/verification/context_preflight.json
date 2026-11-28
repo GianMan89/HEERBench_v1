@@ -1,0 +1,302 @@
+{
+  "check_date": "2026-11-28",
+  "scope": "All 522 questions, all eleven scenarios and all 25 distinct target profiles; E1/E2/E3 with reference-length parent reservation. Actual E3 generated lengths are checked at dispatch.",
+  "dataset_fingerprint": "ae36f8a8e7c2710516265272bebd0e0712e765bace8485b0d7620560c563bafc",
+  "network_requests": 0,
+  "live_provider_availability_checked": false,
+  "ready": true,
+  "models": [
+    {
+      "model_id": "gpt6_luna",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "batch",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "claude_haiku55",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "batch",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "gemini35_flash_lite",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "batch",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "qwen35_9b",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "This endpoint uses standard requests and standard pricing; native batch is unavailable.",
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "standard",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "qwen36_27b",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "This endpoint uses standard requests and standard pricing; native batch is unavailable.",
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "standard",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "qwen36_35b_a3b",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "This endpoint uses standard requests and standard pricing; native batch is unavailable.",
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "standard",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "gemma4_31b",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "This endpoint uses standard requests and standard pricing; native batch is unavailable.",
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "standard",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "deepseek_v4_flash",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "This endpoint uses standard requests and standard pricing; native batch is unavailable.",
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "standard",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "mistral_small4",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "This endpoint uses standard requests and standard pricing; native batch is unavailable.",
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "standard",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "llama4_maverick",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "This endpoint uses standard requests and standard pricing; native batch is unavailable.",
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "standard",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "nemotron35_lightning",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "This endpoint uses standard requests and standard pricing; native batch is unavailable.",
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "standard",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "muse_spark13",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "This endpoint uses standard requests and standard pricing; native batch is unavailable.",
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "standard",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "claude_opus5",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "batch",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "glm53",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "This endpoint uses standard requests and standard pricing; native batch is unavailable.",
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "standard",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "gpt6_astra",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "batch",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "kimi_k3",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "This endpoint uses standard requests and standard pricing; native batch is unavailable.",
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "standard",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "gpt56_sol",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "batch",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "gpt56_luna",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "batch",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "nemotron3_ultra",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "This endpoint uses standard requests and standard pricing; native batch is unavailable.",
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "standard",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "minimax_m3",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "This endpoint uses standard requests and standard pricing; native batch is unavailable.",
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "standard",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "claude_fable51",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "batch",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "qwen38_max",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "This endpoint uses standard requests and standard pricing; native batch is unavailable.",
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "standard",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "deepseek_v4_pro",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "This endpoint uses standard requests and standard pricing; native batch is unavailable.",
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "standard",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "gemini31_pro",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "batch",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    },
+    {
+      "model_id": "mistral_medium35",
+      "ready": true,
+      "problems": [],
+      "warnings": [
+        "This endpoint uses standard requests and standard pricing; native batch is unavailable.",
+        "Weight revision is not independently pinned; retain returned identities and run dates."
+      ],
+      "effective_transport": "standard",
+      "max_input_estimate": 103266,
+      "max_byte_upper_bound": 246404
+    }
+  ],
+  "credentials_checked": false
+}

@@ -1,48 +1,49 @@
-# File-only API authentication
+# File-only API credentials
 
-Version 0.2 reads API keys exclusively from explicitly configured local files.
-The environment-variable authentication used by version 0.1 is not retained as
-a fallback. This makes the credential source unambiguous for every experiment.
+The supplied profiles read API keys exclusively from four local files.
 
-The standard files are `secrets/openai.key`, `secrets/anthropic.key`,
-`secrets/google.key` and `secrets/openrouter.key`. Paste one key into each file
-that is needed. An unused provider's file can remain empty. The exact path is
-selected by the model catalog's `api_key_file` field. A custom endpoint may use
-another file. Relative paths are resolved from the repository root and are frozen
-as locations, not contents.
+| File | Used by |
+| --- | --- |
+| `secrets/openai.key` | OpenAI target models and the primary judge |
+| `secrets/anthropic.key` | Anthropic target models and the secondary judge |
+| `secrets/google.key` | Gemini target models |
+| `secrets/openrouter.key` | Pinned OpenRouter target deployments, including both pilot models |
 
-## When keys are read
+Paste the raw key alone on one line in each required file. Do not include quotes,
+JSON, `API_KEY=`, or a byte-order mark. A trailing newline and Windows line endings
+are accepted. Files for unused providers can remain empty. The configured
+`api_key_file` selects the path relative to the repository root. No credential
+environment variable is used as a fallback.
 
-Importing code, listing models, planning runs, calculating costs and reporting
-completed experiments do not read credential files. A credential preflight
-explicitly validates the selected files. The provider reads its key immediately
-before making an authenticated HTTP operation. No key is copied into the model
-configuration, request body, prompt, generation record, judgement or report.
+## Checks and logging
 
-Missing, unreadable, empty, multiline, quoted, JSON-formatted and assignment-style
-key files produce a safe diagnostic identifying only the path and required format.
-No diagnostic prints the contents, length or a fingerprint of a key. A trailing
-newline, including a Windows line ending, is accepted. Save files without a UTF-8
-byte-order mark.
+Listing models, planning, estimating and reporting do not read keys. The optional
+credential preflight checks selected target key files without contacting the
+provider. For an already planned pilot, run
 
-An explicitly configured localhost endpoint can opt into unauthenticated access.
-That exception cannot be used with a remote hostname. An explicitly configured
-key file is never bypassed because it is empty or invalid.
+```powershell
+heerbench preflight --study pilot_v1 --credentials
+```
 
-## Git and publication
+This checks file readability and format. It does not check credit, quota, model
+access or the judge accounts. Judge keys are read when their provider is called.
+The provider reads a key immediately before an authenticated operation. Missing,
+empty, malformed or unreadable files produce a diagnostic that identifies the
+path without printing key contents.
 
-The `secrets/` directory is ignored except for its README. `*.key`, `*.pem` and
-`.env` files are also ignored. Empty placeholders in the download are convenient
-local setup files and will not be committed by an ordinary `git add`.
+Key locations may be recorded in configuration, but key values are never inserted
+into prompts, request bodies, frozen manifests or reports. Authentication headers
+are transient. Known key values and credential-named fields echoed by a provider
+are redacted before logging. Raw provider records are otherwise retained.
 
-Ignore rules protect untracked files. They do not erase prior commits or prevent
-an explicit force-add. Previously committed live credentials must be removed
-from tracking and rotated. Manual archives require the same care as Git. The
-release packaging workflow must never include live contents from `secrets/`.
+## Git and release archives
 
-Authentication headers exist transiently in memory for the provider request.
-They are not part of the experiment journal. If a provider echoes a loaded key
-in an error or response body, the logging boundary replaces it with
-`[REDACTED]`. Credential-named fields in parsed provider diagnostics are also
-masked. The raw provider record is otherwise retained, with any necessary
-credential redaction taking precedence over byte-for-byte retention.
+The repository ignores `secrets/` contents except its README, as well as `*.key`,
+`*.pem` and `.env` files. Blank key placeholders are for local setup. Keep live
+credentials out of release ZIP archives and do not force-add them to Git. Ignore
+rules do not remove credentials that were already committed. A published key
+must be revoked and replaced.
+
+A separately configured localhost service may explicitly permit unauthenticated
+access. Remote endpoints cannot use that exception, and an invalid configured key
+file is never bypassed. The supplied API profiles all use their configured files.

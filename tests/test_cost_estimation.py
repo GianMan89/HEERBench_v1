@@ -62,16 +62,16 @@ def test_complete_forecast_counts_batch_rates_and_separate_calibration():
     assert Decimal(standard["primary"]["total_usd"]) == 2 * Decimal(result["primary"]["total_usd"])
 
 
-def test_custom_calibration_counts_preserve_ordinary_costs_and_legacy_forecast():
+def test_custom_calibration_counts_preserve_ordinary_cost_forecast():
     cfg, ds, plan = fixture()
     # The two existing optional token counts remain accepted positionally.
     default = forecast_judges(cfg, ds, plan, 1000, 1200)
-    legacy = forecast_judges(cfg, ds, plan, 1000, 1200,
+    custom_counts = forecast_judges(cfg, ds, plan, 1000, 1200,
                              calibration_answers=200, calibration_repetitions=3)
     for key in ("primary", "secondary", "scoring_total_usd", "scoring_known_subtotal_usd",
                 "scoring_pricing_complete", "per_generation_repetition"):
-        assert legacy[key] == default[key]
-    calibration = legacy["optional_calibration"]
+        assert custom_counts[key] == default[key]
+    calibration = custom_counts["optional_calibration"]
     assert calibration["calls"] == 600
     assert calibration["answers"] == 200
     assert calibration["judge_repetitions"] == 3

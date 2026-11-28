@@ -1,85 +1,128 @@
 # Incremental experiments and combined reports
 
-Models and repetitions can be collected in separate immutable run segments. A report combines compatible observations without rewriting any source run, issuing a model call or renumbering repetitions.
+Models and repetitions can be collected in separate immutable segments. Compatible
+observations are combined without changing source runs or issuing additional
+model calls. Use `pilot_v1` for pilot work and `conference_v1` for the main study.
 
-## Collect observations under one study
+## Add models and repetitions
 
-Use the same study identifier when adding models or repetitions to one experiment. The study scheduler creates a new segment for the missing model/repetition pairs. Each segment retains its own frozen configuration, request plan, journal and software fingerprint. An existing segment is resumed using its original plan.
+The main and frontier configurations have identical data, conditions, judge
+settings and generation settings. They differ only in the selected model pool.
+A model from either pool can therefore join the same main study.
 
-Repetitions are study-wide identifiers for each model. For example, adding repetition 3 after repetitions 1 and 2 produces observations labelled 3. It does not create another repetition 1 and rename it during analysis. A model may be added after the other models have finished without changing their observations.
+The following example plans one default model for one repetition. Planning and
+estimation make no API calls. Removing `--plan-only` executes the selected work.
 
-The study is an organisational unit. Scientific compatibility is checked separately. A common study name does not permit different prompts, task subsets or judge configurations to be combined.
-
-## Produce the combined report
-
-From the repository root, run
-
-```bash
-python -m heerbench report --all-runs --runs-root runs --out reports --study paper
+```powershell
+heerbench run --study conference_v1 --config configs/main.yaml --models qwen35_9b --repetitions 1 --plan-only
+heerbench preflight --study conference_v1 --models qwen35_9b --credentials
+heerbench estimate --study conference_v1
+heerbench run --study conference_v1 --config configs/main.yaml --models qwen35_9b --repetitions 1
+heerbench status --study conference_v1
 ```
 
-Omit `--study paper` to discover all eligible runs beneath `runs`. The scanner also recognises nested study segment directories. Use `--bootstrap 10000` to specify the number of paired bootstrap resamples, and add `--plots` if the plotting dependencies are installed.
+Native batches may remain pending after a command returns. Repeat the same `run`
+command to poll, collect and continue the dependency graph. Completed answers are
+retained. The model filter applies to the selected target models.
 
-The command produces `reports/index.md` and `reports/index.json`. Each compatible protocol has a separate `protocol_<digest>/` directory containing
+To complete the planned three repetitions and optionally add a frontier model,
+use the same study name. Review the new plan and estimate before execution.
 
-- `report.md` and `analysis.json`, with coverage, task scores, matched condition comparisons, chain outcomes and dependency transitions.
-- CSV tables written by the existing analysis/reporting modules.
-- `compatibility.json`, the exact scientific protocol used to form that group.
-- `model_configurations.json`, deployment and generation settings for the compared models, excluding credentials and descriptive catalogue metadata.
-- `source_run_ledger.json`, including collection times, source directories, study identifiers, configuration/plan/software hashes, observed model identities, explicit repetition identifiers and validation status.
-- `merged_plan.jsonl` and `merged_primary_results.jsonl`, the actual analysis inputs.
-- `duplicate_snapshots.json`, an explicit record of identical recorded scientific snapshots excluded from double counting.
+```powershell
+heerbench run --study conference_v1 --config configs/main.yaml --models qwen35_9b --repetitions 3 --plan-only
+heerbench run --study conference_v1 --config configs/frontier.yaml --models gpt6_astra --repetitions 3 --plan-only
+heerbench estimate --study conference_v1
+```
 
-The original source run retains the full prompts, raw responses, reference contracts, judge outputs, token usage, costs and execution history. Combined reports refer back to those records instead of creating additional model responses. Reports can be regenerated without loading API keys.
+Each `--repetitions N` value is a **desired total per selected model**, not N extra
+repetitions. The first command adds only missing repetitions 2 and 3. The second
+adds the selected frontier model. Existing segments are not rewritten, and global
+repetition IDs remain unchanged. Execute each selection by repeating its command
+without `--plan-only`. Selecting both entire groups does not duplicate the shared
+Gemma profile within the study.
 
-## What may be combined
+Target generation does not require judge acceptance. After the judge-validation
+workflow, score completed responses using the documented approval and held-out
+report options in [`judging.md`](judging.md) and
+[`PILOT_WINDOWS.md`](PILOT_WINDOWS.md). Judging remains associated with the original
+generation segments. There is no need to recollect target answers merely to score
+a later model alongside earlier ones.
 
-| Property | Pooling rule |
-|---|---|
-| Dataset | The same corpus fingerprint, with local dataset integrity verified. |
-| Task subset | Identical selected chains and their complete question union. |
-| Pilot/full scope | Separate protocol groups, even if an explicitly selected subset happens to coincide. |
-| Conditions | Identical condition set and protocol version. |
-| Prompts | Identical frozen generator and judge system prompts. |
-| Global generation settings | Identical settings, including output budgets and sampling configuration. |
-| Judges | Identical primary/secondary deployment settings, judge prompt/schema versions, scoring version and secondary sampling policy. |
-| Target models | Different models may be added. The same model label must retain the same deployment and inference settings. |
-| Repetitions | Different explicit repetition identifiers may be added. Overlapping logical observations are rejected. |
-| Prices and credentials | Price changes, API key locations and display metadata do not define scientific compatibility. Actual inference parameters and pinned backend settings do. |
-| Software version | Different source hashes are recorded and warned about. The historical execution code is not run during reporting. Review code differences before publication. |
+## Produce a combined report
 
-Models are not silently replaced by another endpoint. Changed API model IDs, pinned backends, precision, checkpoint revision or inference parameters under one model label cause consolidation to fail. Use distinct model labels and document the comparison. If returned model version identifiers change within a proposed pool, consolidation also fails. This conservative check can require separate reporting even when a provider claims two names are aliases.
+```powershell
+heerbench report --all-runs --runs-root runs --study conference_v1 --out reports/conference_v1 --bootstrap 10000
+```
 
-Resolved judge endpoints are included in grouping. Observed judge version drift is rejected rather than allowing a change of scoring instrument to masquerade as a model performance difference. Stable reported IDs do not prove that a provider-managed model stayed unchanged internally. Collection dates and provider revision policies remain part of the publication record.
+Add `--plots` if the optional plotting dependencies are installed. Omit `--study`
+only when intentionally discovering all studies. The report separates incompatible
+protocols, including pilot and full evaluations, instead of averaging them.
+Reporting can be repeated without API keys.
 
-The index identifies which protocol fields differ between groups. It does not average scores across these groups.
+The output contains `index.md` and `index.json`. Each `protocol_<digest>/` directory
+contains the results and their provenance.
 
-## Missing observations and shared questions
+| Output | Contents |
+| --- | --- |
+| `report.md`, `analysis.json`, CSV tables | Coverage, task scores, matched condition contrasts, chain outcomes and dependency transitions |
+| `compatibility.json`, `model_configurations.json` | Shared scientific protocol and each target deployment's settings |
+| `source_run_ledger.json` | Source segments, dates, study IDs, configuration/plan/software hashes, observed model versions, repetition IDs and judge-validation status |
+| `merged_plan.jsonl`, `merged_primary_results.jsonl` | Exact consolidated analysis inputs |
+| `duplicate_snapshots.json` | Identical recorded snapshots excluded from double counting |
 
-Every frozen planned request remains in the analysis. Missing journal rows are pending requests, and a run that has not started is still represented in coverage. Transport failures and unscorable judgements do not become content errors. Reports show observed scores, scoring coverage and the existing conservative scores that assign zero to unscored planned requests.
+Original segments retain full prompts, raw provider outputs, judge contracts,
+usage and attempt history. Reports refer to those records rather than creating
+new observations.
 
-An A question is generated once per model/repetition under E1 and reused in the E2/E3 chain views. Shared questions belonging to several chains do not become additional generations or additional independent observations. Sequential dependencies must point to the correct question, model, repetition and upstream condition.
+## Compatibility and counting rules
 
-The consolidation step verifies that each source plan contains its declared models, repetitions, conditions and complete task subset. A missing planned question cannot disappear from the denominator merely because an entire row was omitted.
+| Property | Rule |
+| --- | --- |
+| Corpus and selected tasks | Identical corpus fingerprint, complete chain selection and question union |
+| Experimental protocol | Identical conditions, generator/judge prompts, output budgets, sampling settings and pilot/full scope |
+| Scoring | Identical primary/secondary deployments, schema, scoring version and secondary-sampling policy |
+| Target models | Different models may be added; one label must retain the same endpoint, backend, precision, revision and inference settings |
+| Repetitions | Explicit non-overlapping logical observations; no renumbering |
+| Metadata | Price cards, credential locations and display names do not define scientific compatibility |
+| Software | Source hashes are retained; differing hashes require review before a publication pool is accepted |
 
-## Duplicates, pilot development and judge approval
+A common study name does not override these checks. Changed returned model
+identities or judge version drift can prevent consolidation. Stable IDs still
+cannot exclude silent changes to provider-managed weights, so collection dates
+must be reported. The index identifies differences between protocol groups.
 
-An exact copied run is counted once only when its frozen configuration, plan and journal observations are identical. The duplicate is recorded explicitly. Conflicting copies, independent runs with the same model/condition/repetition/question key, and two different observations sharing a request ID are rejected. The consolidator never selects the higher score, the latest answer or the most complete run automatically. Resolve genuine collection mistakes using documented provenance, or select the intended study explicitly.
+An A question is physically generated once under E1 per model/repetition and
+reused in the chain views. Questions shared by several chains do not become extra
+generations or independent observations. Parent links must retain the correct
+model, repetition, question and upstream condition.
 
-Mock/demo runs and journal entries marked as mock are excluded. Judge-development and calibration bundles marked `reused_generation_only` are excluded because their generation records were already collected elsewhere. Such bundles support judge development and validation, not extra repetitions. Production scoring should remain associated with the original generation segment.
+Every planned request stays in the denominator. Unstarted requests are pending;
+transport failures and unscorable judgements are distinct from failed content
+criteria. Reports include observed scores, scoring coverage and conservative
+summaries assigning zero to unscored planned requests. Unequal repetitions remain
+visible and are not hidden through duplication or downsampling.
 
-Each included run must have matching accepted held-out judge validation for the combined report to record completed expert acceptance. This records the stated review decision and does not certify the scientific adequacy of that validation. If any source lacks approval, the combined report is marked provisional. A held-out metrics file without human acceptance is still provisional. A single-expert acceptance remains a single-expert assessment and must not be described as independent expert consensus. A present approval with missing or mismatched supporting material is an error.
+Exact copied snapshots are counted once only when their frozen configuration,
+plan and observations match. Conflicting copies or overlapping logical
+observations are rejected. The consolidator does not choose the better or later
+answer. Mock runs and calibration-only views do not add empirical target responses.
 
-## Scientific interpretation
+## Acceptance and interpretation
 
-Adding models does not turn this fixed benchmark into a random sample of military staff work. Several chains may share questions, and repetitions do not add scenarios. The existing analysis therefore retains scenario-level aggregation and matched comparisons between E1, E2 and E3.
+Every contributing segment must have matching accepted held-out judge validation
+for the combined report to record completed expert acceptance. Otherwise the
+report is provisional. A held-out metrics file alone is not acceptance, and a
+mismatched acceptance record is an error. This label records the stated expert
+review decision rather than certifying scientific validity.
 
-The oracle-minus-sequential contrast measures replacement of the preceding answer with an expert reference, including differences in correctness, completeness, wording and length. Incorrect-to-incorrect transitions remain associations until content-linked analysis establishes propagation of a particular error. Collecting runs incrementally does not change those interpretation limits.
+The default reference remains one expert, 10 development answers and 50 held-out
+answers. Disclose the expert's corpus-construction role and any AI-assisted label
+drafting followed by review. Adding target models does not extend validation to
+new model families automatically and does not create inter-human agreement.
 
-Unequal numbers of repetitions are retained and reported for each model. They are not hidden through duplication or downsampling. For a final comparison, complete the intended replication schedule or explain the imbalance, missingness and corresponding uncertainty.
-
-The v0.3 default validation scope is 50 held-out answers assessed by one military
-expert after development on 10 separate answers. The report and paper must retain
-that scope, the expert's role in corpus construction and the absence of inter-human
-agreement. A larger combined target-model report does not enlarge the human
-validation sample or create evidence of transfer to unrepresented model families.
+E2 minus E3 compares fixed references with generated parent answers, including
+differences in correctness, completeness, wording and length. An association
+between upstream and downstream errors alone does not demonstrate propagation
+of a specific error. Incremental collection preserves these interpretation limits.
+Complete the intended replication schedule for publication or explain remaining
+imbalance and missingness.

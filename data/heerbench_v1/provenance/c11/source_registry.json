@@ -1,0 +1,20 @@
+[
+  {
+    "document_id": "L",
+    "original_filename": "HTW92_93 Lage und Befehl.pdf",
+    "sha256": "bce719249b0cb0a1aacfa0175770351332b6627a5344ea2a3b46fca082aa8a0b",
+    "size_bytes": 3869556,
+    "authority_role": "original_scenario",
+    "publication_permission": "Study owner confirmed publication approval on 2026-11-28; original labels retained.",
+    "relative_file": "provenance/c11/originals/HTW92_93_Lage_und_Befehl.pdf"
+  },
+  {
+    "document_id": "R",
+    "original_filename": "HTW92_93 Lösung gesamt.pdf",
+    "sha256": "c7bdf7df4b112214f7d73b56d59a3710766eb3af37d25b1c9c08c0a90ceac0fc",
+    "size_bytes": 8995420,
+    "authority_role": "absolute_military_ground_truth",
+    "publication_permission": "Study owner confirmed publication approval on 2026-11-28; original labels retained.",
+    "relative_file": "provenance/c11/originals/HTW92_93_Loesung_gesamt.pdf"
+  }
+]

@@ -1,9 +1,19 @@
 # Protocol reference. Runtime judge model aliases are selected in the experiment config.
-protocol_version: heerbench-pointwise-judge-v1
+protocol_version: heerbench-pointwise-judge-v1.0.0
+retry_policy:
+  max_total_automatic_attempts_per_judgement: 3
+  retry_invalid_protocol_response: true
+  retry_valid_unscorable_or_negative_verdict: false
+  retry_prompt: identical_frozen_request
+  select: first_protocol_valid_response
+  retain_every_returned_response: true
 system_prompt: prompts/judge_system.txt
 scoring:
   type: pointwise_atomic_rubric
   include_reference_exemplar: true
+  reference_policy_per_question: true
+  authoritative_solution_preserved: true
+  evaluator_only_sources_labelled: true
   include_acceptable_alternatives: true
   include_exact_source_passages: true
   include_local_error_conditions: true

@@ -1,7 +1,7 @@
 # Experimental protocol
 
 This protocol fixes the measurement target and experimental comparisons for the
-consolidated HEERBench MA-Bench adaptation. It describes the intended study. A working
+HEERBench corpus combining MA-derived and German-origin scenarios. It describes the intended study. A working
 pipeline, a completed pilot and an expert-validated automated judge are separate
 milestones. Repository tests and mock runs do not constitute experimental results.
 
@@ -27,21 +27,31 @@ The task construct preserves the distinction agreed with the military reviewers.
 |---|---|---|
 | A, *Ansprechen* / Identify | Identify relevant information stated in the supplied material. | An existing assessment or order can itself be an explicitly stated fact. |
 | B, *Beurteilen* / Assess | Assess the significance of information, such as an implication, risk, dependency or mismatch. | Retrieving a stated implication is not automatically a new assessment. |
-| F, *Folgern* / Conclude | Derive a concrete consequence for planning or support, such as a task, resource requirement, coordination requirement or decision prerequisite. | A summary or generic expression of uncertainty is insufficient. An information requirement must identify the missing fact and the decision that depends on it. |
+| F, *Folgern* / Conclude | Derive a concrete consequence for planning or support, such as a task, resource requirement, coordination requirement, decision prerequisite, option to pursue or exclude, or specific information or verification requirement. | A summary or generic expression of uncertainty is insufficient. An information requirement must identify the missing fact and the decision that depends on it. |
 
 The original MA-Bench extraction, synthesis and inference tiers remain separate
 provenance metadata. They are not recoded into A/B/F or treated as equivalent
 constructs. The adaptation measures explicitly elicited tasks rather than the
 ability to produce a complete mission-analysis brief. The source and construction
-records are described in `data/heerbench_v06/method/CONSTRUCTION_METHOD.md`.
+records are described in `data/heerbench_v1/method/CONSTRUCTION_METHOD.md`.
 
 ## 2. Frozen corpus and units
 
-The bundled v0.6.1 snapshot contains 488 questions across ten scenarios and 112 source
-documents, comprising 175 A, 147 B and 166 F questions. There are 150 complete
-chains and 313 conjunctive dependency sets. Each of the 313 B/F questions has one
-defined parent set. Sixty-four questions occur in more than one chain. These
-counts are derived from the bundled records and checked by the dataset validator.
+The v1.0.0 release contains 522 questions across eleven scenarios, comprising 189 A,
+158 B and 175 F questions. There are 159 complete chains and 333 conjunctive
+parent sets. Each B/F question has one defined parent set. Sixty-eight questions
+occur in more than one chain. The model-visible source set comprises 116 documents.
+C11 additionally has 34 evaluator-only bilingual reference documents. These are not
+extra inputs or independent scenarios.
+
+The ten MA-derived scenarios retain 488 questions and 150 chains. C11 contributes
+34 questions and nine chains. The MA original-item ledger accounts for 1,257 items,
+with 735 positive requirements and 114 negative checks retained, and 408 excluded.
+The German prototype contributes 18 represented core IDs from 20 core tasks.
+Two items without an established complete authoritative chain are excluded.
+Additional questions complete the dependencies. Eight controls and six choice
+companions remain auxiliary construction material and do not increase the main
+free-response count.
 
 Every experimental request is identified by the frozen configuration, model,
 repetition, question and condition. The same question is generated once per
@@ -49,13 +59,38 @@ condition and repetition, regardless of the number of chains that contain it.
 Chain memberships are analysis views over this shared graph. They are not
 independent replications and do not create additional billable responses.
 
-The candidate screening and initial construction underwent reported joint expert review. Revised references and scoring rules remain subject to expert assessment. No independent annotation statistics are inferred. The final retained corpus comprises 849 original items (735 positive and 114 negative); 408 are excluded. The initial v0.5 pilot is development material. A completed v0.6 pilot may be reused for judge calibration only after verifying identical evaluation content against v0.6.1.
+The MA screening and construction underwent the project military review reported by
+the study owner. C11 English wording and its measurement decomposition are prepared
+for targeted review in the fresh pilot. Source authority, publication permission,
+translation review and judge approval are distinct records. No independent
+annotation agreement or completed live model results are asserted by this release.
 
 Before generation, freeze the dataset fingerprint, selected chain IDs, question
 IDs, dependencies, model configurations and generator prompt. A pilot selection
 must contain complete chains and all their required parents. Any later correction
 to a question, source, criterion or dependency creates a new version and requires
 identifying the affected responses and comparisons.
+
+## German source and adaptation policy
+
+C11 uses four fixed English input documents covering the exercise situation,
+brigade order, reconnaissance and explicitly labelled factual/context premises.
+The full German situation and solution scans and the historical teaching reference
+are included in provenance. Their original bytes and labels are preserved, with
+publication permission recorded as explicitly confirmed by the study owner.
+
+The Taktikzentrum solution is authoritative. Its conclusions are not revised to
+agree with another tactical judgement. Its English projections have source-page
+and passage links. The approximately twenty-hour planning frame is supplied as a
+historical premise, rather than recomputed from conflicting administrative times.
+Tasks do not require reconciling the printed force-ratio inconsistency. Excluding
+such unsuitable measurement targets does not alter the original solution.
+
+The colleague's S1–S4 support conditions are not equated with E1–E3. The common
+conference experiment uses fixed packets without web, retrieval or additional
+support modules for every scenario. Its target response format is free text.
+The original controls, multiple-choice variants and support design are documented
+as separate prototype features, not silently mixed into the main comparison.
 
 ## 3. Conditions
 
@@ -93,10 +128,10 @@ For the complete corpus, the number of generation requests per model and
 repetition is
 
 \[
-N_A+3(N_B+N_F)=175+3(147+166)=1,114.
+N_A+3(N_B+N_F)=189+3(158+175)=1,188.
 \]
 
-For the eleven default models and three repetitions this is 36,762 planned generation
+For the eleven default models and three repetitions this is 39,204 planned generation
 requests. This arithmetic does not include judge calls, validation calls,
 retries, token differences or provider discounts. The executable plan is the
 authoritative count for any selected model panel or pilot.
@@ -111,8 +146,8 @@ effect of parameter count or architecture because training data, optimisation,
 tokenisation and post-training also differ.
 
 The default pool comprises eleven cost-oriented target profiles. An optional
-extended pool supports later frontier comparisons; Grok is outside the default
-pool. Exact model identifiers, checkpoints where available, serving precision,
+frontier pool contains fifteen profiles, sharing one profile with the default pool.
+The union contains twenty-five distinct targets. Exact model identifiers, checkpoints where available, serving precision,
 architecture disclosures and source links are recorded in
 `configs/provider_catalog.yaml` and [the model catalogue](model_catalog.md).
 Selecting additional profiles is explicit and does not submit the entire catalogue.
@@ -153,23 +188,35 @@ prompt, corpus and judge settings. See [incremental reporting](incremental_repor
 
 An automated judge evaluates one candidate answer at a time against the accepted
 required criteria, acceptable alternatives and applicable local/inherited error
-checks. It receives the question, reference exemplar and the associated source
-excerpts with their document/line locators. It does not receive the generating
+checks. It receives the question, reference answer, associated source excerpts with
+document/line locators and the complete model-visible scenario for the general
+source-fidelity error check. C11 also supplies its question-specific authoritative
+reference document to the judge only. It does not receive the generating
 model, condition, repetition or another candidate's score. Model and condition
 metadata remain in coordinator records outside the blinded judge payload.
 
-The reference answer is an exemplar, not a required exact string. A supported
-alternative that meets the criteria is acceptable. The judge returns a structured
+For MA-derived questions, the reference answer is an exemplar and supported
+alternatives meeting the criteria are acceptable. For C11, `authoritative_solution`
+requires the substantive result of the unchanged Taktikzentrum solution. Equivalent
+wording is acceptable; a competing military conclusion is not substituted. Neither
+policy requires an exact answer string. Hidden solution facts cannot be used to
+accuse a target of contradicting information it never received. The judge returns a structured
 verdict for every criterion and error check, with a short justification. A schema
-validator checks IDs, completeness and allowed verdicts before scoring. Malformed
+validator checks IDs, completeness, allowed verdicts and exact candidate quotations
+before scoring. The first protocol-valid response is accepted. An invalid judge
+response can be retried, with at most three total attempts, including the first.
+All raw attempts, errors and usage are retained. Retry policy is independent of
+whether the judgement is favourable to the target model. Malformed
 JSON, missing verdicts and provider failures are execution failures. A valid
 `unscorable` verdict instead identifies a substantive ambiguity or insufficient
 reference coverage requiring review. Neither is automatically called a model
 content error.
 
 The default preparation panel contains **60 distinct generated answers**, selected
-without consulting their scores. Marginal coverage is sought across scenarios,
-stages, models and conditions. Whole connected components of the chain graph are
+without consulting their scores. Coverage is sought across scenarios, stages, models and conditions. The default
+held-out selector explicitly covers the 33 scenario-by-stage cells when feasible.
+The ten-answer development set cannot cover all eleven scenarios. Achieved
+coverage is exported and must be checked on the actual completed pilot. Whole connected components of the chain graph are
 assigned to development or held-out use, with **10 development answers and 50
 held-out answers**. Shared questions and linked chain members cannot cross the
 split. The achieved balance must be reported. Disconnected components can still
@@ -200,11 +247,10 @@ The expert records the actual decision and limitations after reviewing the
 held-out report. If those results drive another revision, a fresh held-out panel
 is required. Reference defects require an explicitly versioned corpus correction.
 
-The optional two-expert mode retains separate independent worksheets and an
-adjudicated reference. The earlier 200-answer design, with 50 development and
-150 held-out answers and three judge calls per answer, can be requested explicitly.
-Only that mode supports inter-human agreement, and judge repeatability requires
-at least two actual scoring calls on the same answers.
+An optional two-expert mode exports separate independent worksheets and an
+adjudication record. It is not the default conference protocol. Only actual
+independent expert labels support inter-human agreement. Repeated-judge stability
+requires additional scoring calls and is not estimated by technical retries.
 
 The primary judge profile is GPT-6.1 Terra and the secondary profile is Claude
 Sonnet 5.5. Their exact serving and inference settings are frozen in the catalogue.
@@ -253,8 +299,10 @@ whole scenarios and joint repetition blocks. Questions and chain memberships are
 not resampled as independent observations.
 
 These intervals describe sensitivity to the composition of the fixed benchmark
-and stochastic repetitions. Ten inherited scenarios are not a random sample of
-military staff work. Additional repetitions do not increase the number of
+and stochastic repetitions. The eleven scenarios are not a random sample of
+military staff work. Combined, MA-only and German-only summaries are exported.
+The single German case supports a case-specific result, not a population-level
+German-doctrine claim; no scenario-cluster interval is returned for that subset. Additional repetitions do not increase the number of
 independent scenarios. The code does not turn the many criteria or overlapping
 chains into a large independent sample or provide unadjusted significance tests
 for every possible model comparison.
@@ -286,9 +334,9 @@ proof of a particular internal mechanism.
 
 ## 8. Pilot, cost controls and release
 
-The default pilot selects two complete chains per scenario, giving 20 chains,
+The default pilot selects two complete chains per scenario, giving 22 chains,
 and uses Qwen3.5-9B and Gemma 4 31B with one repetition. For the fixed default
-selection this requires 168 generation calls per model, or 336 in total. The
+selection this requires 194 generation calls per model, or 388 in total. The
 executable plan verifies the actual count. The selection is fixed before
 viewing model scores. It checks context limits, parent handoffs, API records,
 grading clarity, costs and engineering failures. It cannot estimate run-to-run
@@ -301,8 +349,9 @@ a repetition, generating A only once, native provider input caching and supporte
 batch endpoints. A cached input prefix does not mean caching model answers across
 repetitions. Batch submissions must obey the graph's dependencies, and pricing
 discounts are only applied for the actual supported endpoint and returned usage.
-Judge payloads use the validated excerpts for the relevant question rather than
-sending the entire packet repeatedly. Reducing the model panel or repetitions is
+Judges receive the complete model-visible packet for source-fidelity checks as well
+as the targeted excerpts. Removing that context would change the scoring protocol.
+Provider input caching and supported batching can reduce its cost. Reducing the model panel or repetitions is
 an explicit design change, not an invisible optimisation.
 
 For publication, archive the frozen configuration and manifest, corpus and prompt

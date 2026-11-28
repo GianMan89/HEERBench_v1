@@ -21,3 +21,7 @@ tokenizers/
 *.pem
 studies/
 reports/
+
+# Historical teaching manual is cited, not distributed.
+Unterrichtsmappe_Taktik.pdf
+U-Mappe zu HDv 100-100.pdf

@@ -16,18 +16,16 @@ MODELS = CATALOG["models"]
 
 def test_agreed_pools_and_separate_judges():
     defaults = resolve_model_ids(CATALOG, group="default")
-    extended = resolve_model_ids(CATALOG, group="extended")
+    frontier = resolve_model_ids(CATALOG, group="frontier")
     assert len(defaults) == len(set(defaults)) == 11
-    assert len(extended) == len(set(extended)) == 16
-    assert len(set(defaults + extended)) == 26
-    assert "grok46" not in defaults
-    assert "grok46" not in CATALOG["groups"]["pilot"]
-    assert "grok46" in extended
-    assert CATALOG["groups"]["defaults"] == defaults
-    assert CATALOG["groups"]["frontier"] == extended
+    assert len(frontier) == len(set(frontier)) == 15
+    assert len(set(defaults + frontier)) == 25
+    assert "grok46" not in MODELS
+    assert set(CATALOG["groups"]) == {"default", "frontier", "pilot"}
+    assert set(CATALOG["groups"]["pilot"]) <= set(defaults)
     assert CATALOG["default_judges"] == {
         "primary": "gpt61_terra", "secondary": "claude_sonnet55"}
-    assert set(CATALOG["default_judges"].values()).isdisjoint(defaults + extended)
+    assert set(CATALOG["default_judges"].values()).isdisjoint(defaults + frontier)
 
 
 @pytest.mark.parametrize("display,expected", [
@@ -35,7 +33,6 @@ def test_agreed_pools_and_separate_judges():
     ("Claude Haiku 5.5", "claude_haiku55"),
     ("Gemini 3.5 Flash-Lite", "gemini35_flash_lite"),
     ("Muse Spark 1.3", "muse_spark13"),
-    ("Grok 4.6", "grok46"),
     ("Claude Opus 5", "claude_opus5"),
     ("GLM-5.3", "glm53"),
     ("GPT-6 Astra", "gpt6_astra"),
@@ -55,8 +52,8 @@ def test_named_models_resolve_without_successor_substitution(display, expected):
     assert resolve_model_ids(CATALOG, [display]) == [expected]
 
 
-def test_default_and_extended_credentials_are_file_only():
-    keys = set(CATALOG["groups"]["default"] + CATALOG["groups"]["extended"])
+def test_default_and_frontier_credentials_are_file_only():
+    keys = set(CATALOG["groups"]["default"] + CATALOG["groups"]["frontier"])
     files = set()
     for model in {**MODELS, **CATALOG["judges"]}.values():
         assert "api_key_env" not in model
@@ -107,9 +104,6 @@ def test_native_and_router_tiers_preserve_their_own_boundaries():
     openai = MODELS["gpt6_luna"]["pricing"]
     assert Decimal(select_rates(openai, "standard", 272000)["input"]) == Decimal(".1")
     assert Decimal(select_rates(openai, "standard", 272001)["input"]) == Decimal(".2")
-    grok = MODELS["grok46"]["pricing"]
-    assert Decimal(select_rates(grok, "standard", 199999)["input"]) == Decimal("2")
-    assert Decimal(select_rates(grok, "standard", 200000)["input"]) == Decimal("4")
     assert MODELS["gpt56_sol"]["pricing_valid_until"] == "2026-11-30"
 
 
@@ -120,10 +114,10 @@ def test_model_specific_batch_cache_rates_are_not_interchanged():
     assert Decimal(select_rates(pro, "batch", 1000)["cache_read"]) == Decimal(".20")
 
 
-def test_endpoint_and_legacy_provenance_is_explicit():
+def test_selected_endpoint_provenance_is_explicit():
     assert MODELS["qwen38_max"]["model"] == "qwen/qwen3.8-max-0902"
     assert MODELS["gemma4_31b"]["endpoint_tag"] == "coreweave/fp4"
     assert MODELS["nemotron35_lightning"]["max_context_tokens"] == 262144
-    assert (ROOT / "docs/provider_sources/catalog_v01_original.yaml").is_file()
-    assert MODELS["qwen3_235b_a22b"]["enabled"] is False
+    assert all((ROOT / m["endpoint_snapshot"]).is_file()
+               for m in MODELS.values() if m.get("endpoint_snapshot"))
 

@@ -1,0 +1,29 @@
+{
+  "scenario": "C11",
+  "name": "VERTEIDIGUNG 92/93",
+  "source_corpus": "deu_htw9293",
+  "questions": 34,
+  "stage_counts": {
+    "A": 14,
+    "B": 11,
+    "F": 9
+  },
+  "chains": 9,
+  "dependency_sets": 20,
+  "positive_criteria": 147,
+  "local_error_checks": 76,
+  "model_visible_documents": 4,
+  "evaluator_only_reference_documents": 34,
+  "original_core_items": 20,
+  "original_core_excluded": 2,
+  "original_core_represented": 18,
+  "original_auxiliary_controls": 8,
+  "original_mc_companions": 6,
+  "publication_permission": {
+    "status": "confirmed_by_study_owner",
+    "date": "2026-11-28",
+    "note": "Historical scanned labels retained; publication approval explicitly confirmed by user."
+  },
+  "reference_authority": "Taktikzentrum des Heeres original Lösung; no military solution replaced or corrected",
+  "translation_validation": "Prepared and source-aligned; targeted expert review remains part of the fresh pilot."
+}

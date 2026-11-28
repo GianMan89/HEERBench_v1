@@ -117,7 +117,7 @@ def forecast_judges(cfg, dataset, plan, expected_candidate_tokens=1000,
     mean and reports a min/max envelope. Calibration defaults to 60 answers
     with one primary-judge call each and is forecast separately; it is not
     included in the main scoring total. Explicit calibration counts support
-    legacy or custom protocols. Neither calculation claims a validation panel
+    custom protocols. Neither calculation claims a validation panel
     already exists or that group separation is feasible.
     """
     for name, value in (("expected_candidate_tokens", expected_candidate_tokens),
@@ -211,9 +211,11 @@ def forecast_judges(cfg, dataset, plan, expected_candidate_tokens=1000,
         "scoring_pricing_complete": complete, "per_generation_repetition": per_repetition,
         "expected_candidate_tokens": expected_candidate_tokens,
         "expected_judge_output_tokens": expected_judge_output_tokens,
+        "max_automatic_attempts_per_judgement": 3,
         "assumptions": [
+            "Forecast calls and costs assume first-attempt success. Invalid protocol responses may require up to three total automatic attempts per judgement; each paid response is recorded separately.",
             "Offline UTF-8 bytes/3 estimates with 256 tokens of request overhead; no tokenizer claim.",
-            "Real question, reference, alternatives, all criterion/error checks, validated source excerpts, complete model-visible scenario documents for v0.6, and response schema are included.",
+            "Real question, reference, alternatives, all criterion/error checks, validated source excerpts, complete model-visible scenario documents, and response schema are included.",
             "Every planned generation is assumed successful; actual scoring excludes transport failures and mock answers.",
             "Candidate text is a length surrogate only; requested output tokens include billed reasoning.",
             "No cache hits are assumed. Explicit writes are included only when the actual request contains a cache breakpoint.",
@@ -241,16 +243,21 @@ def measured_charge_completeness(rows: Iterable[Mapping[str, Any]]) -> dict:
         attempts = int(row.get("attempts", 0))
         attempt_count += attempts
         result = row.get("result") or {}
-        cost = result.get("cost")
+        history = result.get("judge_attempt_history")
+        costs = ([a["response"].get("cost") for a in history]
+                 if history is not None else [result.get("cost")])
         identity = row.get("id", row.get("request_id", "unknown"))
-        if cost:
-            known += Decimal(cost.get("known_subtotal_usd", "0"))
-            accounted += 1
-            if not cost.get("complete", False):
+        recorded = 0
+        for cost in costs:
+            if cost:
+                known += Decimal(cost.get("known_subtotal_usd", "0"))
+                accounted += 1
+                recorded += 1
+                if not cost.get("complete", False):
+                    incomplete_ids.append(identity)
+            elif attempts:
                 incomplete_ids.append(identity)
-        elif attempts:
-            incomplete_ids.append(identity)
-        if attempts > (1 if cost else 0) or row.get("state") == "uncertain":
+        if attempts > recorded or row.get("state") == "uncertain":
             unresolved_attempt_ids.append(identity)
     complete = not incomplete_ids and not unresolved_attempt_ids
     return {"known_subtotal_usd": str(known), "accounted_response_count": accounted,

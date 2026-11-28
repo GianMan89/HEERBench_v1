@@ -1,0 +1,24 @@
+{
+  "passed": 12,
+  "checks": [
+    "unique_question_ids",
+    "unique_criterion_ids",
+    "unique_error_ids",
+    "document_hashes",
+    "model_evaluator_separation",
+    "all_excerpt_locators",
+    "source_scope_consistency",
+    "native_provenance_no_fake_ma_items",
+    "per_question_authority_and_visible_source",
+    "per_question_fidelity_check",
+    "stage_valid_graph",
+    "complete_parent_closed_chains"
+  ],
+  "questions": 34,
+  "chains": 9,
+  "sources": 94,
+  "documents": 38,
+  "generation_packet_characters": 23458,
+  "shared_questions": 4,
+  "note": "Structural and source-text verification only; no paid model calls and no claim of independent military translation validation."
+}

@@ -242,19 +242,10 @@ def test_reference_requires_exact_complete_criterion_coverage(runner, corruption
         calibration_report(runner, directory)
 
 
-@pytest.mark.parametrize("legacy", [False, True], ids=["explicit_two_experts", "legacy_panel"])
-def test_two_expert_adjudicated_workflow_remains_available(runner, legacy):
+def test_two_expert_adjudicated_workflow_remains_available(runner):
     directory, selection = panel(runner, reviewers=2)
     filenames = ("reviewer_1.csv", "reviewer_2.csv", "adjudicated.csv")
     assert all((directory / name).exists() for name in filenames)
-    if legacy:
-        for name in ("selection.private.json", "selection.json"):
-            path = directory / name
-            if path.exists():
-                data = json.loads(path.read_text())
-                data.pop("human_review", None)
-                write_json(path, data)
-        selection.pop("human_review", None)
     assert prepare_test_judges(runner, directory, repetitions=3)["new_judge_requests"] == 24
     fill_test_labels(directory, selection, filenames=filenames, one_failure_in="reviewer_2.csv")
     complete_test_judges(runner)
@@ -264,6 +255,17 @@ def test_two_expert_adjudicated_workflow_remains_available(runner, legacy):
     assert report["heldout"]["by_kind"]["positive"]["agreement"] == 1
     assert report["expert_agreement"]["by_kind"]["positive"]["agreement"] < 1
     assert report["repeatability"]["repeats"] == 3
+
+
+def test_missing_review_metadata_does_not_invent_an_expert_count(runner):
+    directory, selection = panel(runner)
+    selection.pop("human_review")
+    write_json(directory / "selection.private.json", selection)
+    public = json.loads((directory / "selection.json").read_text())
+    public.pop("human_review")
+    write_json(directory / "selection.json", public)
+    with pytest.raises(ValueError, match="explicitly record"):
+        calibration_report(runner, directory)
 
 
 def test_one_expert_labels_do_not_implicitly_approve_production_judging(runner):

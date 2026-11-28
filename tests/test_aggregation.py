@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="module")
 def dataset():
-    ds = Dataset(ROOT / "data/heerbench_v06")
+    ds = Dataset(ROOT / "data/heerbench_v1")
     ds.validate()
     return ds
 
@@ -111,7 +111,7 @@ def accept_fixture_judge(run, ds, reviewers=None):
 
 
 @pytest.mark.parametrize("reviewers", [None, 1, 2])
-def test_accepted_calibration_preserves_reference_basis_without_inventing_legacy_counts(tmp_path, dataset, reviewers):
+def test_accepted_calibration_preserves_reference_basis_without_inventing_reviewer_counts(tmp_path, dataset, reviewers):
     run, _ = make_run(tmp_path, "run", dataset, config(dataset), complete=1)
     basis = accept_fixture_judge(run, dataset, reviewers)
     snapshot = read_run_snapshot(run, dataset)

@@ -1,0 +1,17 @@
+{
+  "dataset_version": "1.0.0",
+  "release_date": "2026-11-28",
+  "status": "prepared_for_fresh_pilot",
+  "ma_construct_review": "The project military experts accepted the construction in the conversation. The broader Folgern review did not require substantive question changes. No independent annotation statistic is claimed.",
+  "c11_authority": "The study owner designates the unchanged Taktikzentrum solution as authoritative military ground truth.",
+  "c11_publication_permission": {
+    "status": "confirmed_by_study_owner",
+    "date": "2026-11-28",
+    "original_scan_labels": "retained unchanged",
+    "scope": "The two exercise PDFs and derived benchmark material; full Unterrichtsmappe PDF excluded."
+  },
+  "c11_english_adaptation": "Source-aligned questions, answers, criteria and chains prepared for targeted pilot review; not represented as an independently validated translation.",
+  "judge_approval": "not_yet_granted",
+  "independent_annotations_available": false,
+  "inter_rater_agreement": null
+}

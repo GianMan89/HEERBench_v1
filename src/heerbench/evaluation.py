@@ -180,10 +180,9 @@ def prepare_validation(runner, outdir, n=60, development_n=10, group_by="compone
 
 
 def _panel_human_review(selection):
-    # Existing panels without this field used two independent experts.
     value = selection.get("human_review")
     if value is None:
-        return human_review_protocol(2)
+        raise ValueError("Calibration selection must explicitly record its human review protocol")
     if not isinstance(value, dict):
         raise ValueError("Invalid human review protocol")
     expected = human_review_protocol(value.get("reviewers"))
@@ -368,6 +367,10 @@ def export_analysis(runner, outdir, bootstrap=10000, plots=False):
             costs.append({"request_id": row["id"], "kind": row["kind"], "state": row["state"],
                           "model_id": row["plan"].get("executor_id", row["plan"]["model_id"]),
                           "attempts": row["attempts"], "usage": result.get("usage"), "cost": result.get("cost"),
+                          "judge_attempt_usage_and_costs": [
+                              {"attempt": a["attempt"], "status": a["status"], "error": a["error"],
+                               "usage": a["response"].get("usage"), "cost": a["response"].get("cost")}
+                              for a in result.get("judge_attempt_history", [])],
                           "model_requested": result.get("model_requested"), "model_returned": result.get("model_returned"),
                           "execution_mode": result.get("execution_mode"), "latency_seconds": result.get("latency_seconds")})
     write_jsonl(Path(outdir) / "observed_usage_and_costs.jsonl", costs)
