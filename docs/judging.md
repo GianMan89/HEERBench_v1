@@ -18,11 +18,11 @@ A malformed judge response can be retried using the identical frozen request. Th
 
 ## Primary and secondary judges
 
-The primary profile is `gpt6_luna_judge` (GPT-6 Luna); the secondary is `claude_haiku55_judge` (Claude Haiku 5.5). Both use high effort. These profiles are separate from the medium-effort target profiles, so changing judge settings does not change the target experiment. One primary judgment is planned for every successfully generated answer. The secondary profile scores a preselected 20% sample within each target model and repetition. Selection is independent of primary score. Rounding and generation failures affect the realised fraction. Secondary scores support sensitivity analysis and do not replace adverse primary results or form a majority vote. Both judges also occur as target-model families; report that overlap and examine potential family-related scoring differences.
+The primary profile is `gpt6_luna_judge` (GPT-6 Luna), with medium reasoning effort and a frozen output budget of 16,384 tokens. The optional secondary profile `claude_haiku55_judge` (Claude Haiku 5.5) is retained but its default sample fraction is zero. One primary judgement is planned for every eligible answer. No secondary calls are scheduled by default. Optional cross-provider sensitivity analysis can be separately configured and reported, without pooling its scores with primary judgements. Luna also occurs in the target pool, so disclose potential self-preference. Target profiles are unchanged.
 
 The complete model-visible documents are placed in a stable `complete_scenario_documents` prefix keyed by document ID. Question-specific source identifiers, reference excerpts, rubric, candidate answer and response schema follow it. The full scoring contract remains stored for source and quotation validation. OpenAI caches the prefix for 30 minutes; Anthropic uses a one-hour breakpoint. Native batch requests use the same layout. Scenario grouping does not guarantee cache hits, and forecasts assume misses. Inspect returned `usage.cached_input_tokens` and cache-write fields in `judgements.jsonl` for measured behaviour.
 
-The effective output cap remains `min(provider_limit, max(4096, 256 * verdict_count + 512))`. Reasoning consumes this budget. Inspect pilot truncation and protocol failures before freezing a main study; a larger budget, if needed, is a declared judge-setting revision.
+The primary profile explicitly specifies `judge_output_tokens: 16384`, bounded by its provider output ceiling. Reasoning consumes this budget; it is not a fixed billed length. Profiles without an explicit budget retain the previous adaptive rule. The same helper sets the live and estimated budgets. Inspect actual truncation, quotation failures, retries and costs before approving the judge.
 
 ## Single-expert preparation
 
@@ -31,7 +31,7 @@ The default panel contains 60 distinct real pilot answers: 10 development and 50
 One military expert completes all criterion/error labels before seeing automated verdicts. Report the expert's involvement in corpus construction. AI-assisted draft labels reviewed by that expert must be described as assisted and adjudicated; do not call them independent unaided annotations. The design measures agreement with this single-expert reference and provides no inter-human agreement estimate.
 
 ```powershell
-.\.venv\Scripts\python.exe -m heerbench calibration-prepare --study pilot_v101 --out reviews/judge_v101
+.\.venv\Scripts\python.exe -m heerbench calibration-prepare --study pilot_v102 --out reviews/judge_v102
 ```
 
 The run-specific README explains `reviewer_1.csv` and `answers_blinded.md`. Keep `selection.private.json` and model-identity assignment files out of the blinded review. All CSV rows need a verdict. Never fill missing human decisions from the automated judge.
@@ -41,25 +41,22 @@ The run-specific README explains `reviewer_1.csv` and `answers_blinded.md`. Keep
 After expert annotation:
 
 ```powershell
-.\.venv\Scripts\python.exe -m heerbench judge-prepare reviews/judge_v101/pooled_run --selection reviews/judge_v101/selection.private.json --repetitions 1
-.\.venv\Scripts\python.exe -m heerbench judge-prepare reviews/judge_v101/pooled_run --selection reviews/judge_v101/selection.private.json --repetitions 1 --judge-role secondary
-.\.venv\Scripts\python.exe -m heerbench judge reviews/judge_v101/pooled_run
-.\.venv\Scripts\python.exe -m heerbench calibration-report reviews/judge_v101/pooled_run --panel reviews/judge_v101 --split development
-.\.venv\Scripts\python.exe -m heerbench calibration-report reviews/judge_v101/pooled_run --panel reviews/judge_v101 --split development --judge-role secondary
+.\.venv\Scripts\python.exe -m heerbench judge-prepare reviews/judge_v102/pooled_run --selection reviews/judge_v102/selection.private.json --repetitions 1
+.\.venv\Scripts\python.exe -m heerbench judge reviews/judge_v102/pooled_run
+.\.venv\Scripts\python.exe -m heerbench calibration-report reviews/judge_v102/pooled_run --panel reviews/judge_v102 --split development
 ```
 
-Both judges assess the same 60 fixed answers, producing 120 initial calibration requests. Human annotation is performed once. The primary role is the CLI default; `--judge-role secondary` requires `--selection` during preparation. Repeating preparation adds no duplicate requests. New pilot answers must be labelled anew; an earlier verdict cannot be copied merely because the question ID matches.
+The primary judge assesses 60 fixed answers, producing 60 initial calibration requests. Human annotation is performed once. Repeating preparation adds no duplicate requests. Batch submission is asynchronous; repeat the judge command to collect completed jobs and dispatch bounded retries. Use `heerbench status` to check completion before reporting. An optional secondary calibration can be explicitly requested with `--judge-role secondary`, but is not part of this workflow. New pilot answers must be labelled anew; an earlier verdict cannot be copied merely because the question ID matches.
 
-Inspect only development agreement when selecting or revising the judge. If a revision is needed, a `fork-judge` run retains the fixed target answers, original expert labels and partition while collecting new judge results under a new frozen prompt. This is an explicit judge-development operation; it does not produce additional target-model observations. Keep each candidate's reports separately. A revised prompt must also be used when creating the main study.
+Inspect only development agreement when selecting or revising the judge. If a revision is needed, a `fork-judge` run retains the fixed target answers, original expert labels and partition while collecting new judge results under a new frozen configuration. Pass `--config configs/pilot.yaml` to refresh judge profiles and execution settings while retaining target data. See [the judge-only restart instructions](JUDGE_RESTART.md). This is an explicit judge-development operation; it does not produce additional target-model observations. Keep each candidate's reports separately. A revised prompt must also be used when creating the main study.
 
 After choosing the judge:
 
 ```powershell
-.\.venv\Scripts\python.exe -m heerbench calibration-report reviews/judge_v101/pooled_run --panel reviews/judge_v101 --split heldout
-.\.venv\Scripts\python.exe -m heerbench calibration-report reviews/judge_v101/pooled_run --panel reviews/judge_v101 --split heldout --judge-role secondary
+.\.venv\Scripts\python.exe -m heerbench calibration-report reviews/judge_v102/pooled_run --panel reviews/judge_v102 --split heldout
 ```
 
-The primary reports keep the names `judge_development_report.json` and `judge_heldout_report.json`. Secondary reports are `judge_secondary_development_report.json` and `judge_secondary_heldout_report.json`. Their labels and configuration hashes remain separate. Secondary reporting never overwrites primary reports or approval hashes. Review both judges before the main experiment; the existing software approval gate remains tied to the primary held-out report, while the secondary remains a sensitivity assessment.
+The primary reports keep the names `judge_development_report.json` and `judge_heldout_report.json`. Secondary reports are `judge_secondary_development_report.json` and `judge_secondary_heldout_report.json`. Their labels and configuration hashes remain separate. Secondary reporting never overwrites primary reports or approval hashes. Review the primary judge before the main experiment; the approval gate remains tied to the primary held-out report. A secondary assessment is optional and is not claimed when disabled.
 
 The report includes criterion/error coverage, exact agreement, Cohen's kappa where defined, and failed-criterion/error-detection precision, recall and F1. Report sparse categories and unscorable cases. Many labels within one answer are dependent observations. One accepted judgment per answer does not measure judge repeatability.
 
@@ -70,8 +67,8 @@ A sample size or one agreement percentage cannot establish universal judge suita
 The generated `judge_approval.template.json` contains the frozen judge/corpus fingerprint. After actual review, copy it to `judge_approval.json`, record the reviewer, UTC date, scope, rationale and limitations, and set `decision` to `approved` only if that is the expert's decision. Copy the report digest from `judge_approval.hashes.json`. No acceptance is supplied with the repository.
 
 ```powershell
-.\.venv\Scripts\python.exe -m heerbench judge --study conference_v101 --approval reviews/judge_v101/judge_approval.json --heldout-report reviews/judge_v101/judge_heldout_report.json
-.\.venv\Scripts\python.exe -m heerbench report --study conference_v101 --out reports/conference_v101 --plots
+.\.venv\Scripts\python.exe -m heerbench judge --study conference_v102 --approval reviews/judge_v102/judge_approval.json --heldout-report reviews/judge_v102/judge_heldout_report.json
+.\.venv\Scripts\python.exe -m heerbench report --study conference_v102 --out reports/conference_v102 --plots
 ```
 
 Use `--models MODEL_ID` to score a completed model independently. Full scoring checks that approval matches the actual judge, corpus and held-out report. Generation and calibration calls do not require that acceptance. The two-expert mode is available for a separately designed validation study, but it is not claimed by the default workflow.
@@ -81,7 +78,7 @@ Use `--models MODEL_ID` to score a completed model independently. Full scoring c
 In PowerShell, substitute the actual segment path:
 
 ```powershell
-Get-Content reviews/judge_v101/pooled_run/judgements.jsonl |
+Get-Content reviews/judge_v102/pooled_run/judgements.jsonl |
     ForEach-Object { $_ | ConvertFrom-Json } |
     Where-Object { $_.judge_status -eq "failed" } |
     Select-Object request_id, error |

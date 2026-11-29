@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.0.1 judge-budget correction
+
+- Primary judge GPT-6 Luna now uses medium effort and an explicit 16,384-token output budget (including reasoning). Strict JSON, quotation validation, caching and retry policy are unchanged.
+- Secondary sampling is disabled by default (fraction 0); the optional Haiku profile remains available for explicitly designed sensitivity checks. Pilot execution defaults to native batch for supported endpoints.
+- `fork-judge --config` creates a new frozen calibration run from unchanged, completed target responses while applying updated judge and execution settings. It preserves the old journal and never copies old judgements or approvals. See `docs/JUDGE_RESTART.md`.
+
 ## 1.0.1
 
 - Replaced the primary judge with GPT-6 Luna and the secondary judge with Claude Haiku 5.5, both at high effort. Separate judge profiles preserve the existing target-model settings and both target pools.

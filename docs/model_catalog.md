@@ -62,14 +62,7 @@ submitted automatically when the default configuration is selected.
 
 ## Judge profiles
 
-The primary judge scores all eligible responses. The secondary judge scores the
-fixed 20% sample described in [`judging.md`](judging.md). Neither profile is
-implicitly added as a target model. Both underlying models are already present
-in the default target pool, so disclose potential model-family self-preference.
-The judge profiles use **high effort**, with explicit **30m** caching for Luna and
-**1h** caching for Haiku. Their target profiles retain medium effort and the
-original target cache settings. Exact `_judge` IDs select the judge profiles;
-bare API model names continue to select the target profiles.
+The primary judge scores all eligible responses. The optional secondary profile is retained, but the default sample fraction is zero. Luna uses medium reasoning effort and an explicit 16,384-token output budget; the optional Haiku judge retains high effort. Explicit cache lifetimes are 30m and 1h, respectively. Their target profiles are unchanged. Luna is also a benchmark target, so disclose possible self-preference. Exact `_judge` IDs select judge profiles; bare API model names select target profiles.
 
 | Selector | API model and recorded source | Architecture | Total / active parameters, billions | Serving backend / precision | Input ceiling, tokens | Standard input / output, USD per million |
 | --- | --- | --- | --- | --- | ---: | ---: |

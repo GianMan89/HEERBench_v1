@@ -259,6 +259,21 @@ def build_judge_request(
     return JudgeRequest(system_prompt or SYSTEM_PROMPT, payload, schema, _sha(payload))
 
 
+def judge_output_cap(contract: JudgeRequest, model: Mapping[str, Any]) -> int:
+    """Use the frozen judge budget, if specified, in execution and forecasts.
+
+    The cap includes billed reasoning tokens, not just the visible JSON.
+    Other profiles retain the previous adaptive cap unless explicitly configured.
+    """
+    ceiling = model.get("max_output_tokens", 16384)
+    budget = model.get("judge_output_tokens")
+    if budget is not None:
+        if type(budget) is not int or not 0 < budget <= ceiling:
+            raise ValueError("judge_output_tokens must be a positive integer within the model output ceiling")
+        return budget
+    return min(ceiling, max(4096, 256 * (len(contract.criterion_ids) + len(contract.error_ids)) + 512))
+
+
 def build_judge_api_request(contract: JudgeRequest, request_id: str, model: str,
                             max_output_tokens: int):
     """Separate reusable scenario text from the changing answer and rubric.

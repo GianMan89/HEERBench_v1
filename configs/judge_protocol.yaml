@@ -33,7 +33,7 @@ judges:
   secondary:
     role: secondary
     selection: experiment_config
-    selected_fraction: 0.20
+    selected_fraction: 0
     selection_seed: 20261127
     selection_independent_of_primary_score: true
     repetitions_per_selected_answer: 1
@@ -51,8 +51,8 @@ validation:
   supported_human_reviewers: [1, 2]
   adjudication: not_applicable_in_single_expert_mode
   judge_repetitions_per_validation_answer: 1
-  validation_roles: [primary, secondary]
-  same_human_panel_for_both_judges: true
+  validation_roles: [primary]
+  same_human_panel_for_both_judges: true # only if secondary is explicitly enabled
   interhuman_agreement_available: false
   repeated_judge_stability_available: false
   disclose_expert_corpus_construction_role: true
@@ -64,7 +64,8 @@ validation:
   include_generation_aliases: false
   smaller_pilot_requires_explicit_sample_sizes: true
 output_budget:
-  recommended_minimum_tokens: 4096
+  primary_judge_output_tokens: 16384
+  recommended_minimum_tokens: 4096 # legacy profiles without an explicit budget
   recommended_tokens_per_verdict: 256
   recommended_fixed_allowance_tokens: 512
   note: Pilot measurements determine the final frozen budget. Truncation is a judge failure.

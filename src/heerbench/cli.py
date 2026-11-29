@@ -114,6 +114,7 @@ def parser():
     fork.add_argument('run', type=Path)
     fork.add_argument('--prompt', type=Path, required=True)
     fork.add_argument('--out', type=Path, required=True)
+    fork.add_argument('--config', type=Path, help='Refresh only judge profiles, policy and execution settings for the new calibration run')
     demo = sub.add_parser('demo', help='Zero-cost offline pipeline check with unscorable mock answers')
     demo.add_argument('--out', type=Path, required=True)
     return p
@@ -288,7 +289,7 @@ def main(argv=None):
                     result['pooled_run'] = bundle
         elif args.command == 'fork-judge':
             from .judge_fork import fork_judge_run
-            result = fork_judge_run(args.run, args.out, args.prompt)
+            result = fork_judge_run(args.run, args.out, args.prompt, config_file=args.config)
         elif args.command == 'demo':
             cfg = load_config(project_root() / 'configs/demo.yaml')
             create_plan(cfg, Dataset(cfg['dataset']), args.out)

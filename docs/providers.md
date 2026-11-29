@@ -67,14 +67,12 @@ No explicit Gemini cache-storage resources are created.
 Judge requests use the same explicit cache support: complete scenario documents
 form the prefix, with the question, answer, rubric and reference excerpts after
 the breakpoint. GPT-6 Luna judges use `30m`; Claude Haiku 5.5 judges use `1h`.
-Their high-effort judge profiles are separate from the target profiles. Both
+Luna uses medium effort with a 16,384-token output budget; Haiku is optional and disabled by default. Judge profiles remain separate from target profiles. Both
 synchronous and native-batch request builders carry the breakpoint. Judge
 requests are grouped by scenario after secondary sample selection. Batch order,
 concurrency and cache expiry can still cause misses; no hit rate is promised.
 
-`main.yaml` and `frontier.yaml` request native batching where implemented.
-OpenRouter profiles retain standard execution and standard prices. The pilot uses
-synchronous calls. Batches contain only ready dependency nodes. Later E3 tasks
+`main.yaml`, `frontier.yaml` and `pilot.yaml` request native batching where implemented. OpenRouter profiles retain standard execution and standard prices. Batches contain only ready dependency nodes. Later E3 tasks
 wait for their required generated parents. Native batch handles, request IDs and
 collection results are retained. OpenAI and Anthropic results are matched by
 custom IDs. Gemini uses returned keys or its ordered inline response only when
@@ -115,10 +113,7 @@ Expired or incomplete rates cannot produce a complete cost estimate.
 
 Offline forecasts use actual source packets and reference contracts. Unknown
 candidate lengths are explicit output-token assumptions. The primary judge is
-forecast for every planned answer. Secondary counts use the frozen 20% policy
-within each target-model/repetition group. Separate optional forecasts cover the
-same 60-answer panel for the primary and secondary judges. Both are excluded from
-the main scoring total. All judge estimates use the live request builder and
+forecast for every planned answer. Secondary counts use the frozen sampling fraction, which defaults to zero. An optional forecast covers the primary 60-answer calibration panel, excluded from the main scoring total. A separate secondary calibration forecast is provided only when secondary sampling is enabled. All judge estimates use the live request builder and
 assume zero cache hits, including prefix write charges on every miss. Forecasts make no paid calls and are superseded
 by observed usage.
 

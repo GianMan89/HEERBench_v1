@@ -13,12 +13,12 @@ generation:
   max_output_tokens: 4096
   temperature: null
 execution:
-  transport: sync
+  transport: batch
   max_attempts: 3
   max_cost_usd: null
 judge:
   primary: gpt6_luna_judge
   secondary: claude_haiku55_judge
-  secondary_fraction: 0.2
+  secondary_fraction: 0
   secondary_sampling_unit: model_repetition
 model_group: pilot

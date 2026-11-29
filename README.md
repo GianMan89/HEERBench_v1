@@ -32,7 +32,7 @@ Read [dataset construction](data/heerbench_v1/method/CONSTRUCTION_METHOD.md), th
 
 A questions run once per model and repetition. B and F run under all three conditions. An A output can feed several E3 questions without another call. E2/E3 use identical neutral labels. The model may challenge preceding analysis against the original packet. Each call starts in a fresh context containing only the defined direct parents; this is not an accumulating chat.
 
-The main design uses **three repetitions**, one primary judge per answer, and a predetermined **20% secondary-judge sample** within each model/repetition. The pilot uses one repetition, two models and two complete chains per scenario. The current full corpus requires **1,188 target-generation requests per model and repetition**; the selected pilot requires **388 across its two models**. These counts exclude judging and retries.
+The main design uses **three repetitions**, one primary judge per answer, with secondary judging disabled by default. The pilot uses one repetition, two models and two complete chains per scenario. The current full corpus requires **1,188 target-generation requests per model and repetition**; the selected pilot requires **388 across its two models**. These counts exclude judging and retries.
 
 The primary study covers independent performance and dependence on preceding outputs. Web access, external retrieval, prepared assistance modules, output-format ablations, multiple-choice companions, source-degradation experiments and reasoning-mode ablations are outside the main experiment. All eleven scenarios use the same support policy and runner.
 
@@ -82,7 +82,7 @@ Only keys needed for selected targets/judges are read. There is no environment-v
 | `frontier` | Fifteen optional targets, including the requested larger/frontier profiles from additional providers |
 | `pilot` | Qwen3.5-9B and Gemma 4 31B, selected from the default pool |
 
-There are **25 distinct target profiles** across the two main pools because Gemma 4 31B occurs in both. **Grok is excluded.** The primary judge is GPT-6 Luna (`gpt6_luna_judge`); Claude Haiku 5.5 (`claude_haiku55_judge`) is the secondary judge. Both use high effort in separate judge profiles. Their target profiles retain medium effort. Because both model families are also tested targets, report this overlap and examine the cross-provider secondary results. Model IDs, inference settings, context limits and dated rate cards are explicit in [the catalogue](docs/model_catalog.md). A configured endpoint is not proof of account access, available credits or future provider availability.
+There are **25 distinct target profiles** across the two main pools because Gemma 4 31B occurs in both. **Grok is excluded.** The primary judge is GPT-6 Luna (`gpt6_luna_judge`); Luna uses medium effort and a 16,384-token maximum output budget, including reasoning. Claude Haiku 5.5 (`claude_haiku55_judge`) remains an optional secondary profile, with a default sample fraction of zero. Target profiles are unchanged. Luna is also a tested target; disclose possible self-preference. Model IDs, inference settings, context limits and dated rate cards are explicit in [the catalogue](docs/model_catalog.md). A configured endpoint is not proof of account access, available credits or future provider availability.
 
 ```powershell
 .\.venv\Scripts\python.exe -m heerbench models --group default
@@ -94,11 +94,11 @@ There are **25 distinct target profiles** across the two main pools because Gemm
 Planning, credential checking and estimating are offline; the `run` command without `--plan-only` makes paid calls.
 
 ```powershell
-.\.venv\Scripts\python.exe -m heerbench run --pilot --study pilot_v101 --repetitions 1 --plan-only
-.\.venv\Scripts\python.exe -m heerbench preflight --study pilot_v101 --credentials
-.\.venv\Scripts\python.exe -m heerbench estimate --study pilot_v101
-.\.venv\Scripts\python.exe -m heerbench run --pilot --study pilot_v101 --repetitions 1
-.\.venv\Scripts\python.exe -m heerbench status --study pilot_v101
+.\.venv\Scripts\python.exe -m heerbench run --pilot --study pilot_v102 --repetitions 1 --plan-only
+.\.venv\Scripts\python.exe -m heerbench preflight --study pilot_v102 --credentials
+.\.venv\Scripts\python.exe -m heerbench estimate --study pilot_v102
+.\.venv\Scripts\python.exe -m heerbench run --pilot --study pilot_v102 --repetitions 1
+.\.venv\Scripts\python.exe -m heerbench status --study pilot_v102
 ```
 
 An optional `--max-requests 5` caps a first paid dispatch check. Resume using the same study/model/repetition command. To start another independent pilot, choose another study name. Previous project folders and results are not overwritten.
@@ -106,20 +106,20 @@ An optional `--max-requests 5` caps a first paid dispatch check. Resume using th
 After generation, prepare the single-expert judge panel:
 
 ```powershell
-.\.venv\Scripts\python.exe -m heerbench calibration-prepare --study pilot_v101 --out reviews/judge_v101
+.\.venv\Scripts\python.exe -m heerbench calibration-prepare --study pilot_v102 --out reviews/judge_v102
 ```
 
-The panel contains **60 distinct answers**, with **10 development and 50 held-out answers**. Follow [the complete judging instructions](docs/judging.md) to label one `reviewer_1.csv`, compare both judges separately on the same answers, freeze the judges and inspect held-out agreement. This uses 60 primary and 60 secondary calibration calls, with no second human worksheet. Newly generated answers require new expert labels. Held-out selection seeks coverage of each scenario and ABF stage; achieved coverage is exported. Whole connected components do not cross the split. Ten development answers cannot cover every scenario.
+The panel contains **60 distinct answers**, with **10 development and 50 held-out answers**. Follow [the complete judging instructions](docs/judging.md) to label one `reviewer_1.csv`, calibrate and freeze the primary judge, then inspect held-out agreement. This schedules 60 primary calibration requests. To reuse a completed v1.0.1 pilot and its expert worksheet after the budget correction, follow [the judge-only restart instructions](docs/JUDGE_RESTART.md). Newly generated answers require new expert labels. Held-out selection seeks coverage of each scenario and ABF stage; achieved coverage is exported. Whole connected components do not cross the split. Ten development answers cannot cover every scenario.
 
 ## Main experiments and incremental models
 
 The study can be built one model at a time. `--repetitions` means the desired **total**, not extra repetitions. Successful requests are retained and not regenerated.
 
 ```powershell
-.\.venv\Scripts\python.exe -m heerbench run --study conference_v101 --models qwen35_9b --repetitions 3 --plan-only
-.\.venv\Scripts\python.exe -m heerbench preflight --study conference_v101 --models qwen35_9b --credentials
-.\.venv\Scripts\python.exe -m heerbench estimate --study conference_v101
-.\.venv\Scripts\python.exe -m heerbench run --study conference_v101 --models qwen35_9b --repetitions 3
+.\.venv\Scripts\python.exe -m heerbench run --study conference_v102 --models qwen35_9b --repetitions 3 --plan-only
+.\.venv\Scripts\python.exe -m heerbench preflight --study conference_v102 --models qwen35_9b --credentials
+.\.venv\Scripts\python.exe -m heerbench estimate --study conference_v102
+.\.venv\Scripts\python.exe -m heerbench run --study conference_v102 --models qwen35_9b --repetitions 3
 ```
 
 Alternatively select `--group default` or `--group frontier`. `configs/frontier.yaml` is also provided. A later call with `--models gpt6_astra --repetitions 3` adds that model to the same study. The corpus, prompts, conditions and an existing model's deployment must remain unchanged. Repetition totals can be increased explicitly.
@@ -129,8 +129,8 @@ The main configuration uses native batch execution where supported. Batch comman
 Once the selected target generations are complete and the judge has a recorded held-out acceptance:
 
 ```powershell
-.\.venv\Scripts\python.exe -m heerbench judge --study conference_v101 --models qwen35_9b --approval reviews/judge_v101/judge_approval.json --heldout-report reviews/judge_v101/judge_heldout_report.json
-.\.venv\Scripts\python.exe -m heerbench report --study conference_v101 --out reports/conference_v101 --plots
+.\.venv\Scripts\python.exe -m heerbench judge --study conference_v102 --models qwen35_9b --approval reviews/judge_v102/judge_approval.json --heldout-report reviews/judge_v102/judge_heldout_report.json
+.\.venv\Scripts\python.exe -m heerbench report --study conference_v102 --out reports/conference_v102 --plots
 ```
 
 Omit `--models` to score all completed study segments. The report includes condition contrasts, coverage, shared-chain outcomes and separate MA-derived/German-source summaries. The primary aggregate gives scenarios equal weight. One German scenario is not a sample for national doctrinal comparisons.

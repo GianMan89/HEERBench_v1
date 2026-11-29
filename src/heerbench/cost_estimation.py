@@ -12,7 +12,7 @@ import math
 from typing import Any, Iterable, Mapping
 
 from .costs import CostResult, estimate_request_cost
-from .judge import build_judge_request, build_judge_api_request
+from .judge import build_judge_request, build_judge_api_request, judge_output_cap
 from .providers import GenerationRequest
 from .util import estimated_tokens
 
@@ -158,13 +158,12 @@ def forecast_judges(cfg, dataset, plan, expected_candidate_tokens=1000,
         )
 
     units = {}
-    for model_id in [primary_id] + ([secondary_id] if secondary_id in models and secondary_id != primary_id else []):
+    for model_id in [primary_id] + ([secondary_id] if secondary_calls and secondary_id in models and secondary_id != primary_id else []):
         model = models[model_id]
         mode = execution_mode(cfg, model)
         units[model_id] = {}
         for qid, contract in contracts.items():
-            cap = min(model.get("max_output_tokens", 16384),
-                      max(4096, 256 * (len(contract.criterion_ids) + len(contract.error_ids)) + 512))
+            cap = judge_output_cap(contract, model)
             request = build_judge_api_request(contract, "forecast-only-" + qid, model["model"], cap)
             tokens = estimated_tokens(request.system + request.prefix + request.task) + 256
             units[model_id][qid] = {
@@ -186,7 +185,7 @@ def forecast_judges(cfg, dataset, plan, expected_candidate_tokens=1000,
                         "enough_planned_answers": len(plan) >= calibration_answers,
                         "group_separation_validated": False})
     secondary_calibration = None
-    if secondary_id in units:
+    if secondary_calls and secondary_id in units:
         secondary_calibration = _aggregate(units[secondary_id], counts, models[secondary_id],
                                             execution_mode(cfg, models[secondary_id]),
                                             calibration_answers * calibration_repetitions)

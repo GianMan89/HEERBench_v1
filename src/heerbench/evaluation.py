@@ -7,7 +7,7 @@ import csv
 import json
 from pathlib import Path
 
-from .judge import JudgeRequest, SYSTEM_PROMPT, build_judge_request, build_judge_api_request
+from .judge import JudgeRequest, SYSTEM_PROMPT, build_judge_request, build_judge_api_request, judge_output_cap
 from .judge_validation import (select_secondary_sample, select_validation_sample,
     export_validation_package, validate_judge_approval, judgement_label_rows,
     load_label_csv, compare_label_records, repeatability_report, judge_configuration_digest,
@@ -136,8 +136,7 @@ def prepare_judges(runner, *, validation_selection=None, validation_repetitions=
                         "parent_request_ids": [], "judge_role": role, "judge_repetition": jr,
                         "executor_id": judge_id, "judge_contract_blob": contract_blob}
                 # A short, explicit verdict for every criterion/check requires more than a one-number score.
-                output_cap = min(judge.get("max_output_tokens", 16384),
-                                 max(4096, 256 * (len(contract.criterion_ids) + len(contract.error_ids)) + 512))
+                output_cap = judge_output_cap(contract, judge)
                 request = build_judge_api_request(contract, rid, judge["model"], output_cap)
                 runner.store.add(plan, "judge")
                 row = runner.store.get(rid)

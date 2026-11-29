@@ -1750,12 +1750,13 @@ judges:
     max_context_tokens: 1050000
     max_input_tokens: 1050000
     max_output_tokens: 128000
+    judge_output_tokens: 16384
     cache:
       mode: explicit
       ttl: 30m
     parameters:
       reasoning:
-        effort: high
+        effort: medium
     native_batch_supported: true
     pricing:
       standard:

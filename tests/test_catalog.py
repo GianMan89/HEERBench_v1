@@ -35,7 +35,10 @@ def test_judge_profiles_do_not_override_target_settings_or_aliases():
     assert targets["gpt6_luna"]["parameters"]["reasoning"]["effort"] == "medium"
     assert targets["claude_haiku55"]["parameters"]["output_config"]["effort"] == "medium"
     assert targets["claude_haiku55"]["cache"]["ttl"] == "5m"
-    assert judges["gpt6_luna_judge"]["parameters"]["reasoning"]["effort"] == "high"
+    assert judges["gpt6_luna_judge"]["parameters"]["reasoning"]["effort"] == "medium"
+    assert judges["gpt6_luna_judge"]["judge_output_tokens"] == 16384
+    assert cfg["judge"]["secondary_fraction"] == 0
+    assert load_config(ROOT / "configs/pilot.yaml")["execution"]["transport"] == "batch"
     assert judges["claude_haiku55_judge"]["parameters"]["output_config"]["effort"] == "high"
     assert judges["gpt6_luna_judge"]["cache"] == {"mode": "explicit", "ttl": "30m"}
     assert judges["claude_haiku55_judge"]["cache"] == {"mode": "explicit", "ttl": "1h"}

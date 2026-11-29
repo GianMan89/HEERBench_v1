@@ -37,13 +37,14 @@ def _blob_ids(value):
 
 
 def fork_judge_run(source: str | Path, out: str | Path,
-                   prompt_file: str | Path) -> dict:
+                   prompt_file: str | Path, *, config_file: str | Path | None = None) -> dict:
     """Create a judge-development run while preserving exact target answers.
 
     All source generation rows must be terminal and match the frozen source plan.
     IDs, plan, attempts, request bodies, responses and original cost records remain
-    unchanged. A separate reuse ledger distinguishes historical costs from new
-    charges. The runner prohibits generation/recovery in the resulting fork.
+    unchanged. If config_file is provided, only the judge policy, judge profiles
+    and execution settings are refreshed from that configuration. A separate
+    reuse ledger distinguishes historical costs from new charges. The runner prohibits generation/recovery in the resulting fork.
     """
     source = Path(source).resolve()
     out = Path(out).resolve()
@@ -109,6 +110,16 @@ def fork_judge_run(source: str | Path, out: str | Path,
         'reused_generation_only':True, 'new_target_generation_requests':0,
     }
     cfg = copy.deepcopy(source_cfg)
+    if config_file is not None:
+        from .config import load_config
+        revised = load_config(config_file)
+        # Preserve target deployments, generation settings, corpus, plan and IDs.
+        # Only future judging execution uses the revised configuration.
+        for key in ("judge", "judge_models", "execution"):
+            cfg[key] = copy.deepcopy(revised[key])
+        provenance["judge_config_source"] = str(Path(config_file).resolve())
+        provenance["judge_settings_sha256"] = digest({
+            key: cfg[key] for key in ("judge", "judge_models", "execution")})
     from .judge import PROMPT_VERSION
     cfg.update(judge_system=system, judge_prompt_file=str(prompt_file),
                judge_protocol_version=PROMPT_VERSION,
@@ -156,7 +167,7 @@ def fork_judge_run(source: str | Path, out: str | Path,
             'scope':'', 'decision_rationale':'',
             'configuration_sha256':judge_configuration_digest(system, primary, cfg['dataset_fingerprint']),
             'heldout_report_sha256':'',
-            'note':'New unapproved template for this fork. No earlier approval applies to the revised judge prompt.'})
+            'note':'New unapproved template for this fork. Review and approve the current judge settings and report.'})
         write_jsonl(temporary/'generation_reuse_ledger.jsonl', [
             {'request_id':r['id'], 'source_run_id':parent['run_id'], 'state':r['state'],
              'source_response_sha256':digest(r['result']),

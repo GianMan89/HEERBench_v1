@@ -129,6 +129,42 @@ class JudgeForkTests(unittest.TestCase):
         finally:
             fork_runner.close()
 
+    def test_refresh_judge_config_only(self):
+        from heerbench.runner import effective_transport
+        source_runner = Runner(self.source)
+        panel = self.root/'panel'
+        try:
+            prepare_validation(source_runner, panel, n=8, development_n=2)
+            old_rows = source_runner.store.rows('generation')
+            old_models = source_runner.cfg['models']
+            old_generation = source_runner.cfg['generation']
+        finally:
+            source_runner.close()
+        manifest = json.loads((self.source/'manifest.json').read_text())
+        manifest['software_sha256'] = '0' * 64
+        write_json(self.source/'manifest.json', manifest)
+        fork_judge_run(self.source, self.out, self.prompt,
+                       config_file=project_root()/'configs/pilot.yaml')
+        runner = Runner(self.out)
+        try:
+            self.assertEqual(runner.store.rows('generation'), old_rows)
+            self.assertEqual(runner.cfg['models'], old_models)
+            self.assertEqual(runner.cfg['generation'], old_generation)
+            self.assertEqual(runner.store.rows('judge'), [])
+            self.assertEqual(runner.cfg['judge']['secondary_fraction'], 0)
+            self.assertEqual(runner.cfg['execution']['transport'], 'batch')
+            self.assertEqual(prepare_judges(runner, validation_selection=panel/'selection.private.json')['new_judge_requests'], 8)
+            for row in runner.store.rows('judge'):
+                model = runner.model(row['plan'])
+                request = runner.request(row)
+                self.assertEqual(model['id'], 'gpt6_luna_judge')
+                self.assertEqual(model['parameters']['reasoning']['effort'], 'medium')
+                self.assertEqual(request.max_output_tokens, 16384)
+                self.assertTrue(request.prefix)
+                self.assertEqual(effective_transport(runner.cfg, model), 'batch')
+        finally:
+            runner.close()
+
     def test_pending_source_request_prevents_a_fork(self):
         store = Store(self.source)
         store.update(store.rows('generation')[0]['id'], 'pending')

@@ -197,3 +197,14 @@ def test_invalid_counts_are_rejected():
         forecast_judges(cfg, ds, plan, expected_candidate_tokens=0)
     with pytest.raises(ValueError):
         forecast_judges(cfg, ds, [])
+
+
+def test_explicit_judge_budget_and_disabled_secondary():
+    cfg, ds, plan = fixture()
+    cfg["judge_models"][0]["max_output_tokens"] = 128000
+    cfg["judge_models"][0]["judge_output_tokens"] = 16384
+    cfg["judge"]["secondary_fraction"] = 0
+    result = forecast_judges(cfg, ds, plan, expected_judge_output_tokens=20000)
+    assert Decimal(result["primary"]["estimated_output_tokens"]) == 6 * 16384
+    assert result["secondary"]["calls"] == 0
+    assert result["optional_secondary_calibration"] is None

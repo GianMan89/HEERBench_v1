@@ -234,8 +234,7 @@ independent of benchmark design.
 
 Only development results inform changes to the judge prompt or interpretation
 rules. Freeze the judge before examining held-out agreement. The default makes
-one call per judge and selected answer. Both judges use the same sixty expert-labelled
-answers with separate reports; this does not measure repeated-call stability.
+one primary call per selected answer on the sixty expert-labelled answers; this does not measure repeated-call stability. Secondary validation is optional and disabled by default.
 Report agreement with the single-expert reference, Cohen's kappa where defined,
 class-specific detection of failed criteria and errors, coverage and abstentions.
 High agreement on common satisfied criteria does not establish sensitivity to
@@ -253,30 +252,10 @@ adjudication record. It is not the default conference protocol. Only actual
 independent expert labels support inter-human agreement. Repeated-judge stability
 requires additional scoring calls and is not estimated by technical retries.
 
-The primary judge profile is GPT-6 Luna (`gpt6_luna_judge`) and the secondary profile
-is Claude Haiku 5.5 (`claude_haiku55_judge`). Both use high effort in separate profiles;
-target inference settings are unchanged. Their exact serving and inference settings
-are frozen in the catalogue. Both underlying models are also in the default target
-pool; separate profiles do not remove possible model self-preference.
-These are candidate scoring instruments, whose suitability still requires the
-held-out expert validation described above.
+The primary judge profile is GPT-6 Luna (`gpt6_luna_judge`) at medium effort with an explicit 16,384-token output budget, including reasoning. The complete source prefix remains cacheable. Claude Haiku 5.5 (`claude_haiku55_judge`) remains an optional secondary profile, but the default secondary fraction is zero. Target inference settings are unchanged. The primary model is also in the default target pool; disclose possible self-preference and treat the single-expert comparison as scoped evidence, not universal validation.
 
-For the main run, use one frozen primary judge per answer. A reproducibly selected
-20% sample within each target-model/global-repetition group is scored by the second
-judge from a different model family for
-sensitivity analysis. The second judge does not replace expert calibration and
-its verdicts are not pooled as additional repetitions. The primary model's
-responses receive the same blinded scoring protocol as every other model. Assess
-possible family-related scoring differences on the human panel and secondary
-sample. LLM-judge biases documented by Zheng et al. motivate these checks, but
-their general chat evaluation does not validate a judge for military staff work
-([paper](https://arxiv.org/abs/2306.05685)).
+For the main run, one frozen primary judge scores every eligible answer. If a secondary sample is explicitly enabled in a separate protocol, selection is independent of primary scores and its verdicts are not pooled as additional repetitions. Adding a model or repetition does not redraw frozen samples. With a positive configured fraction f, the nominal secondary sample size is `ceil(f * eligible_answers)` per model/repetition group. The shipped fraction is zero.
 
-The secondary sample is selected before inspecting primary scores, after the
-relevant generation group has finished. Marginal balance is sought within the
-group. Adding a model or repetition does not redraw previously frozen samples.
-Its nominal size is `ceil(0.2 * eligible_answers)` for each group, so rounding and
-failed generation requests affect the achieved overall percentage.
 
 ## 6. Measurements and statistical analysis
 

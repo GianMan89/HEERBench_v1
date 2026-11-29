@@ -98,7 +98,7 @@ def load_config(path: str | Path, *, models: list[str] | None = None,
         judge_settings = cfg.setdefault("judge", {})
         judge_settings.setdefault("primary", catalog.get("default_judges", {}).get("primary", "gpt6_luna_judge"))
         judge_settings.setdefault("secondary", catalog.get("default_judges", {}).get("secondary", "claude_haiku55_judge"))
-        judge_settings.setdefault("secondary_fraction", 0.2)
+        judge_settings.setdefault("secondary_fraction", 0)
         judge_settings.setdefault("secondary_sampling_unit", "model_repetition")
         ids = resolve_model_ids(catalog, [judge_settings["primary"], judge_settings["secondary"]])
         judge_settings["primary"] = resolve_model_ids(catalog, [judge_settings["primary"]])[0]
@@ -141,7 +141,7 @@ def load_config(path: str | Path, *, models: list[str] | None = None,
     cfg["execution"].setdefault("max_cost_usd", None)
     if cfg["execution"]["transport"] not in {"sync", "batch"}:
         raise ValueError("transport must be sync or batch")
-    cfg.setdefault("judge", {"primary": "gpt6_luna_judge", "secondary": "claude_haiku55_judge", "secondary_fraction": 0.2})
+    cfg.setdefault("judge", {"primary": "gpt6_luna_judge", "secondary": "claude_haiku55_judge", "secondary_fraction": 0})
     cfg["dataset"] = str((base / cfg.get("dataset", "../data/heerbench_v1")).resolve())
     cfg["config_source"] = str(path)
     cfg["prompt_file"] = str((base / cfg.get("prompt_file", "../prompts/generator_system.txt")).resolve())

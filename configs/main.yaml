@@ -20,6 +20,6 @@ execution:
 judge:
   primary: gpt6_luna_judge
   secondary: claude_haiku55_judge
-  secondary_fraction: 0.2
+  secondary_fraction: 0
   secondary_sampling_unit: model_repetition
 model_group: default

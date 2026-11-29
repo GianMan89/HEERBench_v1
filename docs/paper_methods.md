@@ -37,20 +37,16 @@ and one repetition with two models, giving 388 generation requests.
 ## Scoring and analysis
 
 A blinded GPT-6 Luna primary judge evaluates required criteria and applicable errors
-using the reference and complete source context. Claude Haiku 5.5 is the secondary
-judge; both use high effort in separate profiles from the target configurations.
+using the reference and complete source context. Luna uses medium reasoning effort and a 16,384-token output cap, including reasoning, in a separate judge profile. Secondary scoring is disabled in the default protocol.
 Complete scenario documents form a stable cacheable prefix, with answer-specific
 material following it. Cache hits and writes are measured from provider usage. Protocol validation checks completeness and exact
 supporting quotations. At most three total attempts are allowed for invalid judge
 responses, and the first valid judgement is retained regardless of score. All
 attempts are logged. Judge preparation uses sixty model answers, partitioned into
 ten development and fifty held-out answers by connected component. One military
-expert supplies the human reference labels once; both judges are compared separately
-against the same sixty answers. Achieved agreement, coverage and
+expert supplies the human reference labels once; the primary judge is compared against the sixty answers. Achieved agreement, coverage and
 class-specific error detection must be reported; inter-human agreement is not
-claimed. A second judge independently scores a preselected twenty-percent sample
-for sensitivity analysis. Both judge model families are also tested targets, which
-requires disclosure and examination of possible family-related scoring differences.
+claimed. The absence of a second judge limits assessment of judge-specific bias. Luna is also a tested target; possible self-preference must be disclosed.
 
 Question and chain success are reported alongside material-error incidence and
 execution/scoring coverage. Paired E2–E3 and E3–E1 contrasts use the same question,
