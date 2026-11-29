@@ -7,12 +7,11 @@ import csv
 import json
 from pathlib import Path
 
-from .judge import JudgeRequest, SYSTEM_PROMPT, build_judge_request
+from .judge import JudgeRequest, SYSTEM_PROMPT, build_judge_request, build_judge_api_request
 from .judge_validation import (select_secondary_sample, select_validation_sample,
     export_validation_package, validate_judge_approval, judgement_label_rows,
     load_label_csv, compare_label_records, repeatability_report, judge_configuration_digest,
     question_groups, human_review_protocol)
-from .providers import GenerationRequest
 from .util import canonical, digest, write_json, write_jsonl
 
 
@@ -66,7 +65,12 @@ def _validate_panel_selection(selection, records, dataset):
 
 
 def prepare_judges(runner, *, validation_selection=None, validation_repetitions=1,
-                   approval_file=None, heldout_report_file=None, model_ids=None, repetitions=None):
+                   approval_file=None, heldout_report_file=None, model_ids=None, repetitions=None,
+                   judge_role="primary"):
+    if judge_role not in {"primary", "secondary"}:
+        raise ValueError("judge_role must be primary or secondary")
+    if judge_role == "secondary" and validation_selection is None:
+        raise ValueError("Secondary calibration requires --selection; ordinary scoring uses the frozen secondary sample")
     cfg, ds = runner.cfg, runner.dataset
     records = generation_records(runner)
     from .runner import selected_record
@@ -110,13 +114,16 @@ def prepare_judges(runner, *, validation_selection=None, validation_repetitions=
                          for r in select_secondary_sample(group, ds.by_id,
                             fraction=cfg["judge"].get("secondary_fraction", 0.2), seed=cfg["seed"])}
     before = len(runner.store.rows("judge"))
-    for r in succeeded:
+    # Keep each scenario's identical prefix adjacent without changing sample membership.
+    # Provider batch execution order and cache hits remain provider-controlled.
+    for r in sorted(succeeded, key=lambda row: row["case_id"]):
         qid = r["question_id"]
         contract = build_judge_request(ds.by_id[qid], r["text"], ds.judge_sources(qid),
             ds.for_question(ds.errors, qid), ds.for_question(ds.local_errors, qid),
             system_prompt=_judge_system(runner))
         contract_blob = runner.store.put_blob(canonical(asdict(contract)))
-        configs = [("calibration" if validation_selection else "primary", primary_id)]
+        configs = ([("calibration", cfg["judge"][judge_role])] if validation_selection
+                   else [("primary", primary_id)])
         if r["task_id"] in secondary_ids:
             configs.append(("secondary", cfg["judge"]["secondary"]))
         for role, judge_id in configs:
@@ -131,9 +138,7 @@ def prepare_judges(runner, *, validation_selection=None, validation_repetitions=
                 # A short, explicit verdict for every criterion/check requires more than a one-number score.
                 output_cap = min(judge.get("max_output_tokens", 16384),
                                  max(4096, 256 * (len(contract.criterion_ids) + len(contract.error_ids)) + 512))
-                request = GenerationRequest(rid, judge["model"], contract.system, "",
-                    canonical({"evaluation": contract.payload, "required_response_schema": contract.response_schema}),
-                    max_output_tokens=output_cap)
+                request = build_judge_api_request(contract, rid, judge["model"], output_cap)
                 runner.store.add(plan, "judge")
                 row = runner.store.get(rid)
                 if row["state"] == "pending" and row["request"] is None:
@@ -142,7 +147,8 @@ def prepare_judges(runner, *, validation_selection=None, validation_repetitions=
     previous = json.loads(previous_file.read_text(encoding="utf-8")) if previous_file.exists() else {}
     all_secondary = sorted(set(previous.get("secondary_answer_ids", [])) | secondary_ids)
     scored_ids = {r["plan"]["generation_request_id"] for r in runner.store.rows("judge")
-                  if r["plan"]["judge_role"] == ("calibration" if validation_selection else "primary")}
+                  if r["plan"]["judge_role"] == ("calibration" if validation_selection else "primary")
+                  and r["plan"]["executor_id"] == primary_id}
     write_json(previous_file, {"primary_judge": primary_id,
         "secondary_judge": cfg["judge"].get("secondary"), "secondary_answer_ids": all_secondary,
         "secondary_fraction_requested": cfg["judge"].get("secondary_fraction", .2),
@@ -205,15 +211,22 @@ def _selected_human_labels(path, expected_rows, blind_ids):
     return load_label_csv(path, blind_answer_ids=blind_ids)
 
 
-def calibration_report(runner, paneldir, *, split="all"):
+def calibration_report(runner, paneldir, *, split="all", judge_role="primary"):
     """Report agreement with the declared human reference, without inventing raters.
 
     A development-only report neither interprets held-out verdicts nor emits an
     approval hash. Human CSV templates retain all panel rows, but only the chosen
     split must be labelled. Missing automated judgements remain missing coverage.
+    Secondary reports use separate filenames and never write primary approval hashes.
     """
     if split not in {"all", "development", "heldout"}:
         raise ValueError("split must be development, heldout or all")
+    if judge_role not in {"primary", "secondary"}:
+        raise ValueError("judge_role must be primary or secondary")
+    selected_judge_id = runner.cfg["judge"][judge_role]
+    configured_ids = {runner.cfg["judge"].get(role) for role in ("primary", "secondary")}
+    configured_judges = {m["id"]: m for m in runner.cfg["judge_models"] if m["id"] in configured_ids}
+    selected_judge = configured_judges[selected_judge_id]
     paneldir = Path(paneldir)
     selection = json.loads((paneldir / "selection.private.json").read_text(encoding="utf-8"))
     public_selection = paneldir / "selection.json"
@@ -244,8 +257,6 @@ def calibration_report(runner, paneldir, *, split="all"):
                           for c in contract.payload["positive_criteria"]]
         expected_rows += [{"blind_answer_id": blind, "item_id": e["error_id"], "kind": e["origin"] + "_error"}
                           for e in contract.payload["error_checks"]]
-    primary_id = runner.cfg["judge"]["primary"]
-    primary = next(m for m in runner.cfg["judge_models"] if m["id"] == primary_id)
     seen = set()
     for row in runner.store.rows("judge"):
         p = row["plan"]
@@ -254,21 +265,24 @@ def calibration_report(runner, paneldir, *, split="all"):
         blind = assignment[p["generation_request_id"]]["blind_answer_id"]
         if blind not in blind_ids:
             continue
-        if p["executor_id"] != primary_id:
+        if p["executor_id"] not in configured_judges:
             raise ValueError("Calibration report mixes judge configurations")
-        unit = (p["generation_request_id"], p["judge_repetition"])
+        judge = configured_judges[p["executor_id"]]
+        unit = (p["executor_id"], p["generation_request_id"], p["judge_repetition"])
         if unit in seen:
             raise ValueError("Duplicate calibration judgement for an answer and repetition")
         seen.add(unit)
-        by_repeat.setdefault(p["judge_repetition"], [])
         contract = JudgeRequest(**json.loads(runner.store.get_blob(p["judge_contract_blob"])))
         if contract.system != _judge_system(runner):
             raise ValueError("Calibration report mixes judge prompts")
-        expected_id = "judge-" + digest([p["generation_request_id"], primary_id,
-            "calibration", p["judge_repetition"], contract.prompt_hash, primary])[:32]
+        expected_id = "judge-" + digest([p["generation_request_id"], p["executor_id"],
+            "calibration", p["judge_repetition"], contract.prompt_hash, judge])[:32]
         request = runner.store.unpack_request(row["request"]) if row["request"] else None
-        if row["id"] != expected_id or not request or request.get("model") != primary["model"]:
+        if row["id"] != expected_id or not request or request.get("model") != judge["model"]:
             raise ValueError("Calibration report mixes judge configurations")
+        if p["executor_id"] != selected_judge_id:
+            continue
+        by_repeat.setdefault(p["judge_repetition"], [])
         if not row["result"] or "judgement" not in row["result"]:
             continue
         labels = judgement_label_rows(row["result"]["judgement"], contract, blind)
@@ -293,14 +307,15 @@ def calibration_report(runner, paneldir, *, split="all"):
         report.update(human_review=human,
             reference_labels_sha256=digest([{k: r[k] for k in ("blind_answer_id", "item_id", "kind", "verdict")}
                                           for r in sorted(ref_part, key=lambda x: (x["blind_answer_id"], x["item_id"], x["kind"]))]),
-            judge_configuration_sha256=judge_configuration_digest(_judge_system(runner), primary, runner.dataset.fingerprint),
+            judge_configuration_sha256=judge_configuration_digest(_judge_system(runner), selected_judge, runner.dataset.fingerprint),
             panel_sha256=digest(selection),
             judge_repetitions_planned=sorted(by_repeat),
             sample_diagnostics=selection.get("diagnostics", {}).get(label, {}))
         report["notes"] += (["Reference labels come from one military expert; inter-human agreement is not measured."]
                             if human["reviewers"] == 1 else ["Reference labels come from recorded two-expert adjudication."])
         reports[label] = report
-        write_json(paneldir / ("judge_" + label + "_report.json"), report)
+        report_prefix = "judge_" if judge_role == "primary" else "judge_secondary_"
+        write_json(paneldir / (report_prefix + label + "_report.json"), report)
     if human["reviewers"] == 2:
         agreement_split = "heldout" if "heldout" in labels_to_report else "development"
         reports["expert_agreement"] = compare_label_records(human1, human2, split_by_answer=split_map, split=agreement_split)
@@ -308,9 +323,10 @@ def calibration_report(runner, paneldir, *, split="all"):
         reports["repeatability"] = repeatability_report([by_repeat[k] for k in sorted(by_repeat)], selected_expected)
     else:
         reports["repeatability_note"] = "Not measured. Repeatability requires at least two independently requested judge calls on the same answers."
-    summary_name = "calibration_report.json" if split == "all" else "calibration_" + split + "_report.json"
+    summary_prefix = "calibration_" if judge_role == "primary" else "calibration_secondary_"
+    summary_name = summary_prefix + ("report.json" if split == "all" else split + "_report.json")
     write_json(paneldir / summary_name, reports)
-    if "heldout" in reports:
+    if "heldout" in reports and judge_role == "primary":
         write_json(paneldir / "judge_approval.hashes.json", {
             "heldout_report_sha256": digest(reports["heldout"]),
             "human_review": human,

@@ -2,7 +2,7 @@
 
 Usage from the repository root::
 
-    python scripts/package_release.py --output ../HEERBench_v1.0.0.zip
+    python scripts/package_release.py --output ../HEERBench_v1.0.1.zip
 
 Only the documented source/data directories and root publication files are
 eligible. Local runs, reports, environments, caches, symlinks, and credentials

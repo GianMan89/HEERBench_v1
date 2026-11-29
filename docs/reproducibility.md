@@ -75,7 +75,8 @@ expert, with 10 development responses and 50 held-out responses. The judge is
 frozen before held-out judge evaluation. Report the actual completed sample, the
 expert's role in constructing the corpus and any AI-assisted drafting followed by
 expert review. Single-expert labels do not establish inter-human agreement or
-independent expert consensus. The default one judge call per answer does not
+independent expert consensus. Both judges can be compared on the same panel using
+separate role reports. One call per judge and answer does not
 measure judge repeatability. A larger target-model experiment does not enlarge
 this human reference sample.
 

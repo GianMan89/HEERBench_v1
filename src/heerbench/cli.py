@@ -52,7 +52,7 @@ def parser():
     est.add_argument('--calibration-answers', type=int, default=60,
                      help='Number of answers in the optional calibration cost forecast')
     est.add_argument('--calibration-repetitions', type=int, default=1,
-                     help='Primary-judge calls per answer in the optional calibration cost forecast')
+                     help='Calls per answer for each optional judge-calibration cost forecast')
     run = sub.add_parser('run', help='Add/resume selected models and repetitions without rerunning completed answers')
     _study_options(run)
     _model_options(run)
@@ -70,6 +70,8 @@ def parser():
     _study_options(prep, models=True)
     prep.add_argument('--selection', type=Path)
     prep.add_argument('--repetitions', type=int, default=1, help='Repeated judging for calibration only')
+    prep.add_argument('--judge-role', choices=['primary', 'secondary'], default='primary',
+                      help='Configured judge to calibrate; secondary requires --selection')
     prep.add_argument('--approval', type=Path)
     prep.add_argument('--heldout-report', type=Path)
     val = sub.add_parser('calibration-prepare', help='Export blinded expert worksheets, pooling separate pilot models if needed')
@@ -83,6 +85,8 @@ def parser():
     cal.add_argument('run', type=Path)
     cal.add_argument('--panel', type=Path, required=True)
     cal.add_argument('--split', choices=['development', 'heldout', 'all'], default='all')
+    cal.add_argument('--judge-role', choices=['primary', 'secondary'], default='primary',
+                     help='Configured judge to compare with the same expert panel')
     ana = sub.add_parser('analyse', help='Export results for one frozen segment')
     ana.add_argument('run', type=Path)
     ana.add_argument('--out', type=Path)
@@ -181,6 +185,7 @@ def _judge_study(args, paths, ids):
                 prepared.append({'segment': str(path), **prepare_judges(r,
                     validation_selection=getattr(args, 'selection', None),
                     validation_repetitions=getattr(args, 'repetitions', 1),
+                    judge_role=getattr(args, 'judge_role', 'primary'),
                     approval_file=args.approval, heldout_report_file=args.heldout_report,
                     model_ids=ids)})
         finally:
@@ -296,7 +301,8 @@ def main(argv=None):
         else:
             runner = Runner(args.run)
             if args.command == 'calibration-report':
-                result = calibration_report(runner, args.panel, split=args.split)
+                result = calibration_report(runner, args.panel, split=args.split,
+                                            judge_role=args.judge_role)
             elif args.command == 'analyse':
                 result = export_analysis(runner, args.out or args.run / 'reports', args.bootstrap, args.plots)
             elif args.command == 'recover':

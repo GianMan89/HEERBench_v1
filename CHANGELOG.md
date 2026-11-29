@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.0.1
+
+- Replaced the primary judge with GPT-6 Luna and the secondary judge with Claude Haiku 5.5, both at high effort. Separate judge profiles preserve the existing target-model settings and both target pools.
+- Fixed judge prompt caching: complete scenario documents form a stable prefix, while question-specific material and the candidate answer follow the cache breakpoint. Full sources, authoritative references, exact quotation validation and the three-attempt limit are preserved.
+- Grouped judge requests by scenario after sample selection. Configured 30-minute OpenAI and one-hour Anthropic judge caches; cache hits remain provider-controlled and are recorded from returned usage.
+- Added optional secondary calibration on the same expert panel, with separate reports and no changes to primary approval or the main 20% secondary sample.
+- Updated cost forecasts to use the actual judge request builder, include cache writes on misses and show calibration costs separately for each judge.
+- Updated fresh-pilot instructions and offline verification. The complete dataset, generation prompts, scoring criteria and target-generation settings are unchanged from the public v1.0.0 archive.
+
 ## 1.0.0
 
 - Unified eleven-scenario corpus with the ten MA-Bench adaptations and the English German Army training scenario.

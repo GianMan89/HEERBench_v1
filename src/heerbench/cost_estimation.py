@@ -12,9 +12,9 @@ import math
 from typing import Any, Iterable, Mapping
 
 from .costs import CostResult, estimate_request_cost
-from .judge import build_judge_request
+from .judge import build_judge_request, build_judge_api_request
 from .providers import GenerationRequest
-from .util import canonical, estimated_tokens
+from .util import estimated_tokens
 
 
 def execution_mode(cfg: Mapping[str, Any], model: Mapping[str, Any]) -> str:
@@ -56,8 +56,8 @@ def estimate_generation_request_cost(
 ) -> CostResult:
     """Estimate one request with zero reads and all configured prefix writes.
 
-    The name also covers judge requests. Their current empty prefix means
-    explicit caching has no breakpoint and therefore incurs no write category.
+    The name also covers judge requests, whose complete scenario documents
+    form an explicit cacheable prefix. No future cache hit is assumed.
     """
     if type(input_tokens) is not int or input_tokens < 0:
         raise ValueError("input_tokens must be a nonnegative integer")
@@ -115,8 +115,8 @@ def forecast_judges(cfg, dataset, plan, expected_candidate_tokens=1000,
     secondary sample is drawn only from successful, non-mock answers. Its exact
     prompt mix is unknown in advance, so its cost uses the planned population
     mean and reports a min/max envelope. Calibration defaults to 60 answers
-    with one primary-judge call each and is forecast separately; it is not
-    included in the main scoring total. Explicit calibration counts support
+    with one call each, forecast separately for each configured judge; neither
+    calibration forecast is included in the main scoring total. Explicit counts support
     custom protocols. Neither calculation claims a validation panel
     already exists or that group separation is feasible.
     """
@@ -158,19 +158,15 @@ def forecast_judges(cfg, dataset, plan, expected_candidate_tokens=1000,
         )
 
     units = {}
-    for model_id in [primary_id] + ([secondary_id] if secondary_calls and secondary_id != primary_id else []):
+    for model_id in [primary_id] + ([secondary_id] if secondary_id in models and secondary_id != primary_id else []):
         model = models[model_id]
         mode = execution_mode(cfg, model)
         units[model_id] = {}
         for qid, contract in contracts.items():
             cap = min(model.get("max_output_tokens", 16384),
                       max(4096, 256 * (len(contract.criterion_ids) + len(contract.error_ids)) + 512))
-            request = GenerationRequest(
-                "forecast-only-" + qid, model["model"], contract.system, "",
-                canonical({"evaluation": contract.payload, "required_response_schema": contract.response_schema}),
-                max_output_tokens=cap,
-            )
-            tokens = estimated_tokens(request.system + request.task) + 256
+            request = build_judge_api_request(contract, "forecast-only-" + qid, model["model"], cap)
+            tokens = estimated_tokens(request.system + request.prefix + request.task) + 256
             units[model_id][qid] = {
                 "cost": estimate_generation_request_cost(request, model, mode, tokens, expected_judge_output_tokens),
                 "input_tokens": tokens, "output_tokens": min(expected_judge_output_tokens, cap),
@@ -185,9 +181,20 @@ def forecast_judges(cfg, dataset, plan, expected_candidate_tokens=1000,
                              execution_mode(cfg, models[primary_id]),
                              calibration_answers * calibration_repetitions)
     calibration.update({"optional": True, "included_in_scoring_total": False,
+                        "judge_role": "primary",
                         "answers": calibration_answers, "judge_repetitions": calibration_repetitions,
                         "enough_planned_answers": len(plan) >= calibration_answers,
                         "group_separation_validated": False})
+    secondary_calibration = None
+    if secondary_id in units:
+        secondary_calibration = _aggregate(units[secondary_id], counts, models[secondary_id],
+                                            execution_mode(cfg, models[secondary_id]),
+                                            calibration_answers * calibration_repetitions)
+        secondary_calibration.update({"optional": True, "included_in_scoring_total": False,
+                                      "judge_role": "secondary", "answers": calibration_answers,
+                                      "judge_repetitions": calibration_repetitions,
+                                      "enough_planned_answers": len(plan) >= calibration_answers,
+                                      "group_separation_validated": False})
     per_repetition = {}
     for repetition in sorted({row["repetition"] for row in plan}):
         subset = Counter(row["question_id"] for row in plan if row["repetition"] == repetition)
@@ -206,6 +213,7 @@ def forecast_judges(cfg, dataset, plan, expected_candidate_tokens=1000,
     total = (Decimal(primary["total_usd"]) + Decimal(secondary["total_usd"])) if complete else None
     return {
         "primary": primary, "secondary": secondary, "optional_calibration": calibration,
+        "optional_secondary_calibration": secondary_calibration,
         "scoring_total_usd": str(total) if total is not None else None,
         "scoring_known_subtotal_usd": str(Decimal(primary["known_subtotal_usd"]) + Decimal(secondary["known_subtotal_usd"])),
         "scoring_pricing_complete": complete, "per_generation_repetition": per_repetition,
@@ -220,7 +228,7 @@ def forecast_judges(cfg, dataset, plan, expected_candidate_tokens=1000,
             "Candidate text is a length surrogate only; requested output tokens include billed reasoning.",
             "No cache hits are assumed. Explicit writes are included only when the actual request contains a cache breakpoint.",
             "Secondary and optional calibration costs use the planned prompt mix; min/max envelopes do not bound future answer lengths.",
-            f"Optional calibration is {calibration_answers} answers times {calibration_repetitions} primary-judge call(s), additional to scoring; group feasibility is not asserted.",
+            f"Optional calibration is {calibration_answers} answers times {calibration_repetitions} call(s) per configured judge, forecast separately on the same expert panel, additional to scoring; group feasibility is not asserted.",
             "Pilot measurements replace estimates. Rates, retries, tax, hosting, tools and any storage charges require reconciliation.",
         ],
     }

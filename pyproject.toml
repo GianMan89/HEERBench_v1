@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "heerbench"
-version = "1.0.0"
+version = "1.0.1"
 description = "Reproducible ABF dependency evaluation for military command and staff decision support"
 requires-python = ">=3.11"
 dependencies = ["httpx==0.28.1", "PyYAML==6.0.3", "jsonschema==4.26.0", "numpy==2.3.5"]

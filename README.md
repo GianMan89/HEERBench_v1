@@ -1,10 +1,12 @@
-# HEERBench v1.0.0
+# HEERBench v1.0.1
 
 **Scenario-based evaluation of large language models for military command and staff decision support.**
 
 HEERBench evaluates observable analytical outputs using **Ansprechen–Beurteilen–Folgern (ABF)**, operationalised as **Identify, Assess and Conclude**. The release combines ten MA-Bench scenarios with the English adaptation of the historical German training exercise *Verteidigung 92/93*. Every question belongs to a complete ABF chain. Shared questions are represented once in a dependency graph.
 
 **Start here:** [Windows pilot and full experiment instructions](docs/PILOT_WINDOWS.md). The package contains the dataset, sources, reference outcomes, evaluation software and analysis procedures. Real experimental outputs and expert judge-validation results must be produced by running the study; software verification is reported separately in [VALIDATION.md](VALIDATION.md).
+
+This update changes the judges and their cacheable request layout. Extract it into a fresh project folder and start a new pilot. Keep earlier results in their original folder; frozen runs and judge approvals from the previous release are not the new experiment. The dataset and target-generation settings are unchanged. See [release notes](CHANGELOG.md).
 
 ## Dataset
 
@@ -80,7 +82,7 @@ Only keys needed for selected targets/judges are read. There is no environment-v
 | `frontier` | Fifteen optional targets, including the requested larger/frontier profiles from additional providers |
 | `pilot` | Qwen3.5-9B and Gemma 4 31B, selected from the default pool |
 
-There are **25 distinct target profiles** across the two main pools because Gemma 4 31B occurs in both. **Grok is excluded.** The primary judge is GPT-6.1 Terra; Claude Sonnet 5.5 is the secondary judge. Model IDs, inference settings, context limits and dated rate cards are explicit in [the catalogue](docs/model_catalog.md). A configured endpoint is not proof of account access, available credits or future provider availability.
+There are **25 distinct target profiles** across the two main pools because Gemma 4 31B occurs in both. **Grok is excluded.** The primary judge is GPT-6 Luna (`gpt6_luna_judge`); Claude Haiku 5.5 (`claude_haiku55_judge`) is the secondary judge. Both use high effort in separate judge profiles. Their target profiles retain medium effort. Because both model families are also tested targets, report this overlap and examine the cross-provider secondary results. Model IDs, inference settings, context limits and dated rate cards are explicit in [the catalogue](docs/model_catalog.md). A configured endpoint is not proof of account access, available credits or future provider availability.
 
 ```powershell
 .\.venv\Scripts\python.exe -m heerbench models --group default
@@ -92,11 +94,11 @@ There are **25 distinct target profiles** across the two main pools because Gemm
 Planning, credential checking and estimating are offline; the `run` command without `--plan-only` makes paid calls.
 
 ```powershell
-.\.venv\Scripts\python.exe -m heerbench run --pilot --study pilot_v1 --repetitions 1 --plan-only
-.\.venv\Scripts\python.exe -m heerbench preflight --study pilot_v1 --credentials
-.\.venv\Scripts\python.exe -m heerbench estimate --study pilot_v1
-.\.venv\Scripts\python.exe -m heerbench run --pilot --study pilot_v1 --repetitions 1
-.\.venv\Scripts\python.exe -m heerbench status --study pilot_v1
+.\.venv\Scripts\python.exe -m heerbench run --pilot --study pilot_v101 --repetitions 1 --plan-only
+.\.venv\Scripts\python.exe -m heerbench preflight --study pilot_v101 --credentials
+.\.venv\Scripts\python.exe -m heerbench estimate --study pilot_v101
+.\.venv\Scripts\python.exe -m heerbench run --pilot --study pilot_v101 --repetitions 1
+.\.venv\Scripts\python.exe -m heerbench status --study pilot_v101
 ```
 
 An optional `--max-requests 5` caps a first paid dispatch check. Resume using the same study/model/repetition command. To start another independent pilot, choose another study name. Previous project folders and results are not overwritten.
@@ -104,20 +106,20 @@ An optional `--max-requests 5` caps a first paid dispatch check. Resume using th
 After generation, prepare the single-expert judge panel:
 
 ```powershell
-.\.venv\Scripts\python.exe -m heerbench calibration-prepare --study pilot_v1 --out reviews/judge_v1
+.\.venv\Scripts\python.exe -m heerbench calibration-prepare --study pilot_v101 --out reviews/judge_v101
 ```
 
-The panel contains **60 distinct answers**, with **10 development and 50 held-out answers**. Follow [the complete judging instructions](docs/judging.md) to label `reviewer_1.csv`, compare the judge on development answers, freeze the judge and inspect held-out agreement. Held-out selection seeks coverage of each scenario and ABF stage; achieved coverage is exported. Whole connected components do not cross the split. Ten development answers cannot cover every scenario.
+The panel contains **60 distinct answers**, with **10 development and 50 held-out answers**. Follow [the complete judging instructions](docs/judging.md) to label one `reviewer_1.csv`, compare both judges separately on the same answers, freeze the judges and inspect held-out agreement. This uses 60 primary and 60 secondary calibration calls, with no second human worksheet. Newly generated answers require new expert labels. Held-out selection seeks coverage of each scenario and ABF stage; achieved coverage is exported. Whole connected components do not cross the split. Ten development answers cannot cover every scenario.
 
 ## Main experiments and incremental models
 
 The study can be built one model at a time. `--repetitions` means the desired **total**, not extra repetitions. Successful requests are retained and not regenerated.
 
 ```powershell
-.\.venv\Scripts\python.exe -m heerbench run --study conference_v1 --models qwen35_9b --repetitions 3 --plan-only
-.\.venv\Scripts\python.exe -m heerbench preflight --study conference_v1 --models qwen35_9b --credentials
-.\.venv\Scripts\python.exe -m heerbench estimate --study conference_v1
-.\.venv\Scripts\python.exe -m heerbench run --study conference_v1 --models qwen35_9b --repetitions 3
+.\.venv\Scripts\python.exe -m heerbench run --study conference_v101 --models qwen35_9b --repetitions 3 --plan-only
+.\.venv\Scripts\python.exe -m heerbench preflight --study conference_v101 --models qwen35_9b --credentials
+.\.venv\Scripts\python.exe -m heerbench estimate --study conference_v101
+.\.venv\Scripts\python.exe -m heerbench run --study conference_v101 --models qwen35_9b --repetitions 3
 ```
 
 Alternatively select `--group default` or `--group frontier`. `configs/frontier.yaml` is also provided. A later call with `--models gpt6_astra --repetitions 3` adds that model to the same study. The corpus, prompts, conditions and an existing model's deployment must remain unchanged. Repetition totals can be increased explicitly.
@@ -127,8 +129,8 @@ The main configuration uses native batch execution where supported. Batch comman
 Once the selected target generations are complete and the judge has a recorded held-out acceptance:
 
 ```powershell
-.\.venv\Scripts\python.exe -m heerbench judge --study conference_v1 --models qwen35_9b --approval reviews/judge_v1/judge_approval.json --heldout-report reviews/judge_v1/judge_heldout_report.json
-.\.venv\Scripts\python.exe -m heerbench report --study conference_v1 --out reports/conference_v1 --plots
+.\.venv\Scripts\python.exe -m heerbench judge --study conference_v101 --models qwen35_9b --approval reviews/judge_v101/judge_approval.json --heldout-report reviews/judge_v101/judge_heldout_report.json
+.\.venv\Scripts\python.exe -m heerbench report --study conference_v101 --out reports/conference_v101 --plots
 ```
 
 Omit `--models` to score all completed study segments. The report includes condition contrasts, coverage, shared-chain outcomes and separate MA-derived/German-source summaries. The primary aggregate gives scenarios equal weight. One German scenario is not a sample for national doctrinal comparisons.
@@ -136,6 +138,8 @@ Omit `--models` to score all completed study segments. The report includes condi
 ## Records and failure handling
 
 Each segment freezes the corpus/software/configuration hashes and complete request plan. Records retain exact prompt components, parent question/response IDs, raw returned answers, provider metadata, usage, costs, latency, output flags, judge results and attempt histories. `generation.jsonl` and `judgements.jsonl` are readable exports; `journal.sqlite` and content-addressed `blobs/` retain the underlying records.
+
+Judge requests cache the shared complete scenario documents before the changing answer and rubric. OpenAI uses a 30-minute cache and Anthropic a one-hour cache. Requests are grouped by scenario, but actual cache hits depend on the provider, timing and batch execution. Forecasts assume misses and include applicable write charges; observed usage records reads and writes. Full source information is retained.
 
 Invalid judge responses can be retried using the identical frozen request, with **at most three total automatic attempts including the first**. The first protocol-valid response is accepted even if unfavourable or unscorable. Every returned attempt and its reported usage is kept. Retries are not repetitions. Technical failures never become content-error verdicts by default.
 
@@ -159,4 +163,4 @@ Credential/quota errors, uncertain batch submissions, invalid judge output and v
 
 `CITATION.cff` identifies this release without inventing a paper DOI. Cite the HEERBench paper once available and MA-Bench for its original scenarios and rubrics. Source attribution and distinct software/data terms are in `NOTICE.md` and `LICENSES/DATA.md`.
 
-Build an archive with `python scripts/package_release.py --output ../HEERBench_v1.0.0.zip --prefix HEERBench`. It excludes local runs, reviews, environments, credentials and the full historical Unterrichtsmappe PDF, and inserts four empty key placeholders. `.gitignore` alone does not protect a manually created ZIP.
+Build an archive with `python scripts/package_release.py --output ../HEERBench_v1.0.1_public.zip --prefix HEERBench`. It excludes local runs, reviews, environments, credentials and the full historical Unterrichtsmappe PDF, and inserts four empty key placeholders. `.gitignore` alone does not protect a manually created ZIP.

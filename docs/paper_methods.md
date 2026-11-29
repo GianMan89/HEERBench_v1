@@ -36,16 +36,21 @@ and one repetition with two models, giving 388 generation requests.
 
 ## Scoring and analysis
 
-A blinded primary LLM judge evaluates required criteria and applicable errors using
-the reference and source context. Protocol validation checks completeness and exact
+A blinded GPT-6 Luna primary judge evaluates required criteria and applicable errors
+using the reference and complete source context. Claude Haiku 5.5 is the secondary
+judge; both use high effort in separate profiles from the target configurations.
+Complete scenario documents form a stable cacheable prefix, with answer-specific
+material following it. Cache hits and writes are measured from provider usage. Protocol validation checks completeness and exact
 supporting quotations. At most three total attempts are allowed for invalid judge
 responses, and the first valid judgement is retained regardless of score. All
 attempts are logged. Judge preparation uses sixty model answers, partitioned into
 ten development and fifty held-out answers by connected component. One military
-expert supplies the human reference labels. Achieved agreement, coverage and
+expert supplies the human reference labels once; both judges are compared separately
+against the same sixty answers. Achieved agreement, coverage and
 class-specific error detection must be reported; inter-human agreement is not
 claimed. A second judge independently scores a preselected twenty-percent sample
-for sensitivity analysis.
+for sensitivity analysis. Both judge model families are also tested targets, which
+requires disclosure and examination of possible family-related scoring differences.
 
 Question and chain success are reported alongside material-error incidence and
 execution/scoring coverage. Paired E2–E3 and E3–E1 contrasts use the same question,

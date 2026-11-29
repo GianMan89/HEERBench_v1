@@ -64,12 +64,17 @@ submitted automatically when the default configuration is selected.
 
 The primary judge scores all eligible responses. The secondary judge scores the
 fixed 20% sample described in [`judging.md`](judging.md). Neither profile is
-implicitly added as a target model.
+implicitly added as a target model. Both underlying models are already present
+in the default target pool, so disclose potential model-family self-preference.
+The judge profiles use **high effort**, with explicit **30m** caching for Luna and
+**1h** caching for Haiku. Their target profiles retain medium effort and the
+original target cache settings. Exact `_judge` IDs select the judge profiles;
+bare API model names continue to select the target profiles.
 
 | Selector | API model and recorded source | Architecture | Total / active parameters, billions | Serving backend / precision | Input ceiling, tokens | Standard input / output, USD per million |
 | --- | --- | --- | --- | --- | ---: | ---: |
-| `gpt61_terra` | [gpt-6.1-terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) | Undisclosed | unknown / unknown | OpenAI | 1,050,000 | 1 / 5 |
-| `claude_sonnet55` | [claude-sonnet-5-5](https://platform.claude.com/docs/en/models/sonnet-5-5/overview) | Undisclosed | unknown / unknown | Anthropic | 1,000,000 | 2 / 10 |
+| `gpt6_luna_judge` | [gpt-6-luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | Undisclosed | unknown / unknown | OpenAI | 1,050,000 | 0.1 / 0.5 |
+| `claude_haiku55_judge` | [claude-haiku-5-5](https://platform.claude.com/docs/en/models/haiku-5-5/overview) | Undisclosed | unknown / unknown | Anthropic | 1,000,000 | 0.1 / 0.5 |
 
 ## Interpreting capacities, prices and availability
 

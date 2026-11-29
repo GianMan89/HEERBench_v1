@@ -9,11 +9,12 @@ from pathlib import Path
 from types import SimpleNamespace
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from heerbench.evaluation import (calibration_report, generation_records,
                                  prepare_judges, prepare_validation)
 from heerbench.judge import JudgeRequest, SYSTEM_PROMPT, score_judgement
-from heerbench.judge_validation import judge_configuration_digest
+from heerbench.judge_validation import judge_configuration_digest, select_secondary_sample
 from heerbench.store import Store
 from heerbench.util import digest, write_json
 
@@ -192,6 +193,43 @@ class EvaluationIntegrationTests(unittest.TestCase):
         for row in candidates:
             contract = json.loads(self.runner.store.get_blob(row['plan']['judge_contract_blob']))
             self.assertEqual(contract['payload']['candidate_answer'], '')
+
+    def test_prepared_cache_prefixes_are_case_grouped_without_changing_sample(self):
+        dataset = self.runner.dataset
+        def sources_with_full_text(qid):
+            case = dataset.by_id[qid]['case_id']
+            return dataset.for_question(dataset.sources, qid) + [{
+                'question_id': qid, 'source_link_id': qid+'-DOC01',
+                'doc_id': case+':D01', 'document_title': 'UNIT TEST scenario',
+                'line_start': 1, 'line_end': 1, 'scope': 'complete_scenario_document',
+                'source_excerpt': case+' complete UNIT TEST scenario text.'}]
+        dataset.judge_sources = sources_with_full_text
+        expected_sample = {r['task_id'] for r in select_secondary_sample(
+            generation_records(self.runner), dataset.by_id, fraction=.2,
+            seed=self.runner.cfg['seed'])}
+        original_rows = self.runner.store.rows
+        def reverse_generation(phase):
+            rows = original_rows(phase)
+            return list(reversed(rows)) if phase == 'generation' else rows
+        with patch.object(self.runner.store, 'rows', side_effect=reverse_generation):
+            prepare_judges(self.runner)
+        rows = self.runner.store.rows('judge')
+        cases = [row['plan']['case_id'] for row in rows]
+        self.assertEqual(cases, sorted(cases))
+        actual_sample = {r['plan']['generation_request_id'] for r in rows
+                         if r['plan']['judge_role'] == 'secondary'}
+        self.assertEqual(actual_sample, expected_sample)
+        prefixes = {}
+        for row in rows:
+            case = row['plan']['case_id']
+            request = self.runner.store.unpack_request(row['request'])
+            self.assertTrue(request['prefix'])
+            prefixes.setdefault(case, set()).add(request['prefix'])
+            full = [s for s in json.loads(request['task'])['evaluation']['sources']
+                    if s['scope'] == 'complete_scenario_document']
+            self.assertEqual(len(full), 1)
+            self.assertNotIn('source_excerpt', full[0])
+        self.assertTrue(all(len(values) == 1 for values in prefixes.values()))
 
 
 if __name__ == '__main__':

@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "Cite this software release and the HEERBench paper when available. Cite MA-Bench for the reused source corpus."
 title: "HEERBench: Scenario-Based Benchmarking of Large Language Models for Military Command and Staff Decision Support"
-version: 1.0.0
+version: 1.0.1
 date-released: 2026-11-28
 type: software
 authors:

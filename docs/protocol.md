@@ -37,7 +37,7 @@ records are described in `data/heerbench_v1/method/CONSTRUCTION_METHOD.md`.
 
 ## 2. Frozen corpus and units
 
-The v1.0.0 release contains 522 questions across eleven scenarios, comprising 189 A,
+The corpus introduced in v1.0.0 and retained unchanged in v1.0.1 contains 522 questions across eleven scenarios, comprising 189 A,
 158 B and 175 F questions. There are 159 complete chains and 333 conjunctive
 parent sets. Each B/F question has one defined parent set. Sixty-eight questions
 occur in more than one chain. The model-visible source set comprises 116 documents.
@@ -234,7 +234,8 @@ independent of benchmark design.
 
 Only development results inform changes to the judge prompt or interpretation
 rules. Freeze the judge before examining held-out agreement. The default makes
-one judge call per selected answer, so it does not measure repeated-call stability.
+one call per judge and selected answer. Both judges use the same sixty expert-labelled
+answers with separate reports; this does not measure repeated-call stability.
 Report agreement with the single-expert reference, Cohen's kappa where defined,
 class-specific detection of failed criteria and errors, coverage and abstentions.
 High agreement on common satisfied criteria does not establish sensitivity to
@@ -252,8 +253,11 @@ adjudication record. It is not the default conference protocol. Only actual
 independent expert labels support inter-human agreement. Repeated-judge stability
 requires additional scoring calls and is not estimated by technical retries.
 
-The primary judge profile is GPT-6.1 Terra and the secondary profile is Claude
-Sonnet 5.5. Their exact serving and inference settings are frozen in the catalogue.
+The primary judge profile is GPT-6 Luna (`gpt6_luna_judge`) and the secondary profile
+is Claude Haiku 5.5 (`claude_haiku55_judge`). Both use high effort in separate profiles;
+target inference settings are unchanged. Their exact serving and inference settings
+are frozen in the catalogue. Both underlying models are also in the default target
+pool; separate profiles do not remove possible model self-preference.
 These are candidate scoring instruments, whose suitability still requires the
 held-out expert validation described above.
 
@@ -351,7 +355,12 @@ repetitions. Batch submissions must obey the graph's dependencies, and pricing
 discounts are only applied for the actual supported endpoint and returned usage.
 Judges receive the complete model-visible packet for source-fidelity checks as well
 as the targeted excerpts. Removing that context would change the scoring protocol.
-Provider input caching and supported batching can reduce its cost. Reducing the model panel or repetitions is
+The full model-visible scenario documents form a cacheable prefix before each
+answer-specific suffix. Judges use explicit OpenAI 30-minute and Anthropic one-hour
+caches. Source-link identities and all source text remain available to the evaluator.
+Judge scheduling groups scenarios after sample selection; batch timing and cache
+hits remain provider-controlled. Forecasts include misses and their write charges;
+actual usage establishes savings. Reducing the model panel or repetitions is
 an explicit design change, not an invisible optimisation.
 
 For publication, archive the frozen configuration and manifest, corpus and prompt

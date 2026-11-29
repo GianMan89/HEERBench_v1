@@ -37,7 +37,11 @@ def resolve_model_ids(catalog: dict, names: list[str] | None = None, group: str 
     known = {**catalog["models"], **catalog.get("judges", {})}
     aliases = {}
     for key, model in known.items():
-        for label in [key, model.get("model"), model.get("display_name"), model.get("name"), *model.get("aliases", [])]:
+        # Judge profiles can use the same API model as a target with different
+        # inference settings. Resolve them by their own IDs/names/explicit aliases;
+        # the bare API model name continues to select the target profile.
+        api_alias = model.get("model") if key not in catalog.get("judges", {}) else None
+        for label in [key, api_alias, model.get("display_name"), model.get("name"), *model.get("aliases", [])]:
             if not label:
                 continue
             normal = _normalise(label)
@@ -92,8 +96,8 @@ def load_config(path: str | Path, *, models: list[str] | None = None,
         cfg["models"] = [{"id": x, **copy.deepcopy(all_models[x])} if isinstance(x, str) else copy.deepcopy(x)
                          for x in selected]
         judge_settings = cfg.setdefault("judge", {})
-        judge_settings.setdefault("primary", catalog.get("default_judges", {}).get("primary", "gpt61_terra"))
-        judge_settings.setdefault("secondary", catalog.get("default_judges", {}).get("secondary", "claude_sonnet55"))
+        judge_settings.setdefault("primary", catalog.get("default_judges", {}).get("primary", "gpt6_luna_judge"))
+        judge_settings.setdefault("secondary", catalog.get("default_judges", {}).get("secondary", "claude_haiku55_judge"))
         judge_settings.setdefault("secondary_fraction", 0.2)
         judge_settings.setdefault("secondary_sampling_unit", "model_repetition")
         ids = resolve_model_ids(catalog, [judge_settings["primary"], judge_settings["secondary"]])
@@ -137,7 +141,7 @@ def load_config(path: str | Path, *, models: list[str] | None = None,
     cfg["execution"].setdefault("max_cost_usd", None)
     if cfg["execution"]["transport"] not in {"sync", "batch"}:
         raise ValueError("transport must be sync or batch")
-    cfg.setdefault("judge", {"primary": "gpt61_terra", "secondary": "claude_sonnet55", "secondary_fraction": 0.2})
+    cfg.setdefault("judge", {"primary": "gpt6_luna_judge", "secondary": "claude_haiku55_judge", "secondary_fraction": 0.2})
     cfg["dataset"] = str((base / cfg.get("dataset", "../data/heerbench_v1")).resolve())
     cfg["config_source"] = str(path)
     cfg["prompt_file"] = str((base / cfg.get("prompt_file", "../prompts/generator_system.txt")).resolve())

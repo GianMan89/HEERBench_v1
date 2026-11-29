@@ -1,5 +1,5 @@
 # Protocol reference. Runtime judge model aliases are selected in the experiment config.
-protocol_version: heerbench-pointwise-judge-v1.0.0
+protocol_version: heerbench-pointwise-judge-v1.0.1
 retry_policy:
   max_total_automatic_attempts_per_judgement: 3
   retry_invalid_protocol_response: true
@@ -51,6 +51,8 @@ validation:
   supported_human_reviewers: [1, 2]
   adjudication: not_applicable_in_single_expert_mode
   judge_repetitions_per_validation_answer: 1
+  validation_roles: [primary, secondary]
+  same_human_panel_for_both_judges: true
   interhuman_agreement_available: false
   repeated_judge_stability_available: false
   disclose_expert_corpus_construction_role: true

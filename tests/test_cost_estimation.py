@@ -50,9 +50,12 @@ def test_complete_forecast_counts_batch_rates_and_separate_calibration():
     assert result["optional_calibration"]["answers"] == 60
     assert result["optional_calibration"]["judge_repetitions"] == 1
     assert result["optional_calibration"]["enough_planned_answers"] is False
+    assert result["optional_calibration"]["judge_role"] == "primary"
+    assert result["optional_secondary_calibration"]["calls"] == 60
+    assert result["optional_secondary_calibration"]["judge_role"] == "secondary"
+    assert result["optional_secondary_calibration"]["included_in_scoring_total"] is False
     assert result["primary"]["transport"] == "batch"
-    # Judge requests have no stable prefix breakpoint even though their model
-    # configuration supports explicit caching. They pay ordinary input prices.
+    # This excerpt-only fixture has no complete scenario documents to cache.
     assert result["primary"]["components_usd"]["cache_write_short"] == "0"
     expected = Decimal(result["primary"]["total_usd"]) + Decimal(result["secondary"]["total_usd"])
     assert Decimal(result["scoring_total_usd"]) == expected
@@ -120,6 +123,25 @@ def test_source_rubric_and_candidate_length_affect_judge_forecast():
     ds.by_id["C1-A1"]["criteria"].append({"criterion_id": "C1-A1-R2", "text": "Preserves forecast qualification.", "required": True})
     expanded = forecast_judges(cfg, ds, plan, expected_candidate_tokens=100)
     assert Decimal(expanded["primary"]["total_usd"]) > Decimal(base["primary"]["total_usd"])
+
+
+def test_judge_forecast_accounts_for_actual_document_breakpoint_and_ttl():
+    cfg, ds, plan = fixture()
+    ds.sources.append({"question_id": "C1-A1", "source_link_id": "C1-A1-DOC01",
+                       "doc_id": "D1", "document_title": "Complete exercise forecast",
+                       "scope": "complete_scenario_document", "line_start": 1, "line_end": 200,
+                       "source_excerpt": "Forecast: minus 20 C.\n" * 200})
+    cfg["judge_models"][1]["cache"]["ttl"] = "1h"
+    cached = forecast_judges(cfg, ds, plan)
+    assert Decimal(cached["primary"]["components_usd"]["cache_write_short"]) > 0
+    assert Decimal(cached["secondary"]["components_usd"]["cache_write_long"]) > 0
+    assert Decimal(cached["primary"]["components_usd"]["cache_read"]) == 0
+    for model in cfg["judge_models"]:
+        model["cache"]["mode"] = "off"
+    plain = forecast_judges(cfg, ds, plan)
+    assert cached["primary"]["estimated_input_tokens"] == plain["primary"]["estimated_input_tokens"]
+    assert Decimal(cached["primary"]["total_usd"]) > Decimal(plain["primary"]["total_usd"])
+    assert Decimal(plain["primary"]["components_usd"]["cache_write_short"]) == 0
 
 
 def test_unknown_rates_remain_unknown_and_no_batch_discount_for_compatible_api():

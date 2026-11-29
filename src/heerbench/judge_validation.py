@@ -427,7 +427,10 @@ verdicts. Use the development-only reporting option during prompt development.
 Once the judge is frozen, complete the held-out assessment. Do not select a prompt
 based on its held-out agreement and then describe that result as held out.
 
-The default workflow requests one valid judgement per answer. Invalid protocol
+The release workflow requests one valid judgement per configured judge and answer,
+using this same worksheet for both. Add `--judge-role secondary` to `judge-prepare`
+with this panel's selection and to `calibration-report` for separate secondary
+results. The primary role remains the CLI default. Invalid protocol
 responses may require up to three total attempts, with every response retained.
 These technical retries do not estimate judge repeatability. If additional calls
 are explicitly requested, report their actual count without treating them as new independent answers. Report human–judge

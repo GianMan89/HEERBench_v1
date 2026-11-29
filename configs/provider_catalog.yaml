@@ -14,8 +14,8 @@ notes:
   the default pool. Endpoint and price metadata retain their dated source snapshot; account access is
   not certified by an offline preflight.'
 default_judges:
-  primary: gpt61_terra
-  secondary: claude_sonnet55
+  primary: gpt6_luna_judge
+  secondary: claude_haiku55_judge
 groups:
   default:
   - gpt6_luna
@@ -1726,14 +1726,13 @@ models:
     context_note: Google publishes separate input and output caps. The combined check is a sum of caps,
       not an input window.
 judges:
-  gpt61_terra:
-    id: gpt61_terra
-    display_name: GPT-6.1 Terra
+  gpt6_luna_judge:
+    id: gpt6_luna_judge
+    display_name: GPT-6 Luna (judge)
     aliases:
-    - gpt-6.1-terra
-    - GPT-6.1 Terra
+    - gpt6_luna_judge
     enabled: true
-    model: gpt-6.1-terra
+    model: gpt-6-luna
     kind: openai_responses
     base_url: https://api.openai.com/v1
     api_key_file: secrets/openai.key
@@ -1744,7 +1743,7 @@ judges:
     weight_revision: provider_managed
     precision: undisclosed
     accepted_response_models:
-    - gpt-6.1-terra
+    - gpt-6-luna
     verified_on: '2026-11-28'
     availability_note: Listed in current primary provider metadata. Account access, quota and live completion
       remain to be verified in the pilot.
@@ -1756,51 +1755,50 @@ judges:
       ttl: 30m
     parameters:
       reasoning:
-        effort: medium
+        effort: high
     native_batch_supported: true
     pricing:
       standard:
         tiers:
         - max_input_tokens: 272000
-          input: '1'
-          output: '5'
-          cache_read: '0.05'
-          cache_write_short: '1.25'
-          cache_write_long: '2.5'
+          input: '0.10'
+          output: '0.50'
+          cache_read: '0.01'
+          cache_write_short: '0.1250'
+          cache_write_long: '0.250'
         - max_input_tokens: null
-          input: '2'
-          output: '7.5'
-          cache_read: '0.10'
-          cache_write_short: '2.50'
-          cache_write_long: '5.0'
+          input: '0.20'
+          output: '0.750'
+          cache_read: '0.02'
+          cache_write_short: '0.2500'
+          cache_write_long: '0.500'
       batch:
         tiers:
         - max_input_tokens: 272000
-          input: '0.5'
-          output: '2.5'
-          cache_read: '0.025'
-          cache_write_short: '0.625'
-          cache_write_long: '1.25'
+          input: '0.050'
+          output: '0.250'
+          cache_read: '0.005'
+          cache_write_short: '0.06250'
+          cache_write_long: '0.1250'
         - max_input_tokens: null
-          input: '1.0'
-          output: '3.75'
-          cache_read: '0.050'
-          cache_write_short: '1.250'
-          cache_write_long: '2.50'
+          input: '0.100'
+          output: '0.3750'
+          cache_read: '0.010'
+          cache_write_short: '0.12500'
+          cache_write_long: '0.2500'
     sources:
-    - https://developers.openai.com/api/docs/models/gpt-6.1-terra
+    - https://developers.openai.com/api/docs/models/gpt-6-luna
     - https://developers.openai.com/api/docs/guides/prompt-caching
     - https://developers.openai.com/api/docs/guides/batch
     context_note: Combined input and reserved output must fit the 1,050,000-token window; 128,000 is the
       provider output ceiling, not the experiment budget.
-  claude_sonnet55:
-    id: claude_sonnet55
-    display_name: Claude Sonnet 5.5
+  claude_haiku55_judge:
+    id: claude_haiku55_judge
+    display_name: Claude Haiku 5.5 (judge)
     aliases:
-    - claude-sonnet-5-5
-    - Claude Sonnet 5.5
+    - claude_haiku55_judge
     enabled: true
-    model: claude-sonnet-5-5
+    model: claude-haiku-5-5
     kind: anthropic
     base_url: https://api.anthropic.com/v1
     api_key_file: secrets/anthropic.key
@@ -1811,7 +1809,7 @@ judges:
     weight_revision: provider_managed
     precision: undisclosed
     accepted_response_models:
-    - claude-sonnet-5-5
+    - claude-haiku-5-5
     verified_on: '2026-11-28'
     availability_note: Listed in current primary provider metadata. Account access, quota and live completion
       remain to be verified in the pilot.
@@ -1821,7 +1819,7 @@ judges:
     max_output_tokens: 128000
     cache:
       mode: explicit
-      ttl: 5m
+      ttl: 1h
     parameters:
       thinking:
         type: adaptive
@@ -1830,18 +1828,37 @@ judges:
     native_batch_supported: true
     pricing:
       standard:
-        input: '2'
-        output: '10'
-        cache_read: '0.1'
-        cache_write_short: '2.50'
-        cache_write_long: '4'
+        tiers:
+        - max_input_tokens: 100000
+          input: '0.10'
+          output: '0.50'
+          cache_read: '0.01'
+          cache_write_short: '0.1250'
+          cache_write_long: '0.20'
+        - max_input_tokens: null
+          input: '0.50'
+          output: '2.50'
+          cache_read: '0.05'
+          cache_write_short: '0.6250'
+          cache_write_long: '1.00'
       batch:
-        input: '1.0'
-        output: '5.0'
-        cache_read: '0.05'
-        cache_write_short: '1.250'
-        cache_write_long: '2.0'
+        tiers:
+        - max_input_tokens: 100000
+          input: '0.050'
+          output: '0.250'
+          cache_read: '0.005'
+          cache_write_short: '0.06250'
+          cache_write_long: '0.100'
+        - max_input_tokens: null
+          input: '0.250'
+          output: '1.250'
+          cache_read: '0.025'
+          cache_write_short: '0.31250'
+          cache_write_long: '0.500'
     sources:
-    - https://platform.claude.com/docs/en/models/sonnet-5-5/overview
+    - https://platform.claude.com/docs/en/models/haiku-5-5/overview
     - https://platform.claude.com/docs/en/about-claude/pricing
     - https://platform.claude.com/docs/en/build-with-claude/effort
+    - https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+    pricing_note: All token categories rise fivefold when total input exceeds 100,000 tokens, including
+      cached input. Use provider token counts, not a shared English-text estimate.

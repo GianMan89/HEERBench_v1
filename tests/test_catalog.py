@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from heerbench.config import load_catalog, resolve_model_ids
+from heerbench.config import load_catalog, load_config, resolve_model_ids
 from heerbench.costs import select_rates
 
 
@@ -24,8 +24,27 @@ def test_agreed_pools_and_separate_judges():
     assert set(CATALOG["groups"]) == {"default", "frontier", "pilot"}
     assert set(CATALOG["groups"]["pilot"]) <= set(defaults)
     assert CATALOG["default_judges"] == {
-        "primary": "gpt61_terra", "secondary": "claude_sonnet55"}
+        "primary": "gpt6_luna_judge", "secondary": "claude_haiku55_judge"}
     assert set(CATALOG["default_judges"].values()).isdisjoint(defaults + frontier)
+
+
+def test_judge_profiles_do_not_override_target_settings_or_aliases():
+    cfg = load_config(ROOT / "configs/main.yaml", models=["gpt-6-luna", "claude-haiku-5-5"])
+    targets = {m["id"]: m for m in cfg["models"]}
+    judges = {m["id"]: m for m in cfg["judge_models"]}
+    assert targets["gpt6_luna"]["parameters"]["reasoning"]["effort"] == "medium"
+    assert targets["claude_haiku55"]["parameters"]["output_config"]["effort"] == "medium"
+    assert targets["claude_haiku55"]["cache"]["ttl"] == "5m"
+    assert judges["gpt6_luna_judge"]["parameters"]["reasoning"]["effort"] == "high"
+    assert judges["claude_haiku55_judge"]["parameters"]["output_config"]["effort"] == "high"
+    assert judges["gpt6_luna_judge"]["cache"] == {"mode": "explicit", "ttl": "30m"}
+    assert judges["claude_haiku55_judge"]["cache"] == {"mode": "explicit", "ttl": "1h"}
+    for target_id in ("gpt6_luna", "claude_haiku55"):
+        judge_id = target_id + "_judge"
+        assert resolve_model_ids(CATALOG, [judge_id]) == [judge_id]
+        assert judges[judge_id]["model"] == targets[target_id]["model"]
+        assert judges[judge_id]["pricing"] == targets[target_id]["pricing"]
+        assert judges[judge_id]["id"] not in targets
 
 
 @pytest.mark.parametrize("display,expected", [

@@ -17,8 +17,8 @@ execution:
   max_attempts: 3
   max_cost_usd: null
 judge:
-  primary: gpt61_terra
-  secondary: claude_sonnet55
+  primary: gpt6_luna_judge
+  secondary: claude_haiku55_judge
   secondary_fraction: 0.2
   secondary_sampling_unit: model_repetition
 model_group: pilot

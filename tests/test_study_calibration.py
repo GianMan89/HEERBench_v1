@@ -114,7 +114,8 @@ def test_old_judges_panels_approvals_and_credentials_are_not_inherited(tmp_path)
         old_blob = store.put_blob("UNIT TEST OLD JUDGE CONTRACT MUST NOT BE COPIED")
         old_plan = {**{k: target[k] for k in ["model_id", "condition", "repetition", "question_id", "case_id", "abf_stage"]},
                     "request_id": "unit-test-old-judge", "generation_request_id": target["request_id"],
-                    "judge_role": "primary", "executor_id": "gpt61_terra", "judge_contract_blob": old_blob}
+                    "judge_role": "primary", "executor_id": json.loads((source / "config.frozen.json").read_text())["judge"]["primary"],
+                    "judge_contract_blob": old_blob}
         store.add(old_plan, "judge")
         store.update(old_plan["request_id"], "failed", error={"kind": "UNIT_TEST_OLD_JUDGE"})
     finally:
