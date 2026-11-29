@@ -57,3 +57,8 @@ returned model versions, reasoning-token usage, cache-hit rates, monetary charge
 and agreement with the expert reference must be measured in the new pilot.
 The updated Windows workflow uses a fresh project folder and new study names.
 No expert approval, completed worksheet or empirical model result is bundled.
+
+
+## Subsequent judge-only evidence-ID correction
+
+Verified offline on Linux, Python 3.13.5, pytest 9.0.2: **356 passed, 11 subtests passed** (74.41 s). `heerbench validate` passed with unchanged dataset fingerprint `ae36f8a8e7c2710516265272bebd0e0712e765bace8485b0d7620560c563bafc`. Numbered candidate lines preserve the complete answer, including Markdown, Unicode, whitespace and line endings. Tests cover deterministic original quotation extraction, rejection of unknown/duplicate/blank evidence IDs, required evidence, source-fidelity checks, empty answers, stored-evidence tampering, judge forks and retries. The previous judge-budget patch remains in force. No live API call or native Windows execution was performed; live protocol failure incidence and semantic agreement must be measured.

@@ -60,7 +60,8 @@ def test_wire_split_preserves_every_source_and_validation_contract(dataset):
         if source["scope"] == "complete_scenario_document":
             assert "source_excerpt" not in source
             source["source_excerpt"] = documents[source["doc_id"]]
-    assert reconstructed == original_payload
+    assert "".join(line["text"] for line in reconstructed["candidate_answer"]) == original_payload["candidate_answer"]
+    assert reconstructed == contract.wire_payload
     assert contract.payload == original_payload
     assert contract.prompt_hash == original_hash
     assert any(s["scope"] == "authoritative_reference" for s in contract.payload["sources"])
@@ -71,11 +72,11 @@ def test_wire_split_preserves_every_source_and_validation_contract(dataset):
     fidelity_id = question["source_fidelity_error_id"]
     finding = next(r for r in result["error_results"] if r["error_id"] == fidelity_id)
     finding.update(verdict="error_present", basis="answer_text",
-                   answer_quotes=[contract.payload["candidate_answer"]],
+                   answer_evidence_ids=list(contract.evidence_text),
                    source_link_ids=[full_source["source_link_id"]])
     validate_judgement(result, contract)
-    finding["answer_quotes"] = ["Invented quotation, absent from the candidate."]
-    with pytest.raises(JudgeValidationError, match="substrings"):
+    finding["answer_evidence_ids"] = ["L999999"]
+    with pytest.raises(JudgeValidationError, match="evidence IDs"):
         validate_judgement(result, contract)
 
 
@@ -84,7 +85,7 @@ def test_excerpt_only_contract_retains_inline_sources():
     contract = build_judge_request(question, "UNIT TEST candidate.", sources, errors)
     request = build_judge_api_request(contract, "fixture", "fixture", 4096)
     assert request.prefix == ""
-    assert json.loads(request.task)["evaluation"] == contract.payload
+    assert json.loads(request.task)["evaluation"] == contract.wire_payload
 
 
 def test_duplicate_document_id_cannot_hide_conflicting_text():

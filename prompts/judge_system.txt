@@ -60,30 +60,29 @@ error only when that particular error check explicitly defines it as one. Missin
 caveat does not by itself assert its opposite. Assess errors within their stated scope.
 
 For each verdict give a short criterion-level justification, not a chain-of-thought.
+The candidate_answer is an ordered array of original answer lines. Each nonblank line
+has an evidence_id (for example L3); whitespace-only lines have a null evidence_id.
+Read the complete answer. Select relevant evidence_id values in answer_evidence_ids;
+do NOT copy or paraphrase the answer into a quotation field. Python reconstructs
+exact original evidence text from your selected IDs. Select only the lines that
+support the particular verdict (up to five distinct IDs). Never cite a null ID.
 Follow these evidence rules for EVERY record, including error_absent:
-- basis=answer_text: at least one nonempty exact contiguous substring of candidate_answer
-  is mandatory in answer_quotes. Use this basis for satisfied, explicit contradictions,
-  affirmative textual evidence that an error is absent, or errors actually asserted.
+- basis=answer_text: at least one valid answer evidence ID is mandatory. Use this
+  basis for satisfied, explicit contradictions, affirmative textual evidence that
+  an error is absent, or errors actually asserted.
 - basis=omission: use for a missing positive requirement, an absent error when no
-  relevant assertion was made, or an error explicitly defined by the rubric as an
-  omission. Use answer_quotes=[] if no relevant text exists. Do not invent evidence.
+  relevant assertion was made, or an error explicitly defined as an omission.
+  Use answer_evidence_ids=[] if there is no relevant text. Do not invent evidence.
 - basis=ambiguity: use only with unscorable, for genuinely unresolved evidence or a
-  reference defect, not ordinary missing required content. Quotes are optional.
-A satisfied verdict MUST use answer_text. Every answer_text record MUST have a quote.
-Copy short, distinctive passages directly from the decoded candidate_answer string,
-not from the reference, source documents, question or your own rationale. Keep case,
-spaces, punctuation, Unicode characters and Markdown markers exactly as they occur.
-Do not normalize typography, insert ellipses, combine disjoint fragments in one quote,
-or add enclosing quotation marks as part of the quoted text. JSON escaping must decode
-back to the original characters. Use multiple separate short quotations when needed
-(maximum five). If you cannot copy a long passage exactly, select a shorter exact
-substring that still supports the finding. Do not change a substantive verdict merely
-to avoid supplying evidence. No empty strings in answer_quotes.
+  reference defect, not ordinary missing required content. Evidence IDs are optional.
+A satisfied verdict MUST use answer_text. Every answer_text record MUST cite at
+least one supplied answer evidence ID. Do not change a substantive verdict merely
+to avoid supplying evidence.
 Cite only supplied source_link_id values in source_link_ids when relevant.
-A source_fidelity error_present verdict requires basis=answer_text, at least one exact
-answer quotation, and at least one relevant source link.
-Before returning JSON, check every record: all required IDs occur exactly once, every
-answer_text has a quotation, every quotation is a literal candidate_answer substring,
-and each unscorable uses ambiguity (and vice versa). Do not invent identifiers. Put
-unresolved issues in review_notes. Do not calculate an overall score; the harness
-calculates it.
+A source_fidelity error_present verdict requires basis=answer_text, at least one
+answer evidence ID, and at least one relevant model-visible source link.
+Before returning JSON, check every record: all required rubric IDs occur exactly
+once, every answer_text record has evidence, every evidence ID is supplied in the
+candidate_answer, and each unscorable uses ambiguity (and vice versa). Do not invent
+identifiers. Put unresolved issues in review_notes. Do not calculate an overall score;
+the harness calculates it.

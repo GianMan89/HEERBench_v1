@@ -47,7 +47,7 @@ def valid_pass(req):
     def row(key, ident, verdict):
         return {key: ident, 'verdict': verdict,
                 'basis': 'answer_text' if verdict == 'satisfied' else 'omission',
-                'answer_quotes': [req.payload['candidate_answer']] if verdict == 'satisfied' else [],
+                'answer_evidence_ids': list(req.evidence_text) if verdict == 'satisfied' else [],
                 'source_link_ids': [req.payload['sources'][0]['source_link_id']],
                 'rationale': 'The stated forecast matches the supplied source.' if verdict == 'satisfied' else 'The prohibited assertion is absent.'}
     return {'criterion_results': [row('criterion_id', i, 'satisfied') for i in req.criterion_ids],
@@ -101,7 +101,7 @@ class JudgeProtocolTests(unittest.TestCase):
     def test_explicit_omission_is_failure_and_separate_from_error(self):
         req = request()
         data = valid_pass(req)
-        data['criterion_results'][0].update(verdict='not_satisfied', basis='omission', answer_quotes=[])
+        data['criterion_results'][0].update(verdict='not_satisfied', basis='omission', answer_evidence_ids=[])
         result = score_judgement(data, req)
         self.assertEqual(result['criterion_score'], .5)
         self.assertFalse(result['fully_correct'])
@@ -111,7 +111,7 @@ class JudgeProtocolTests(unittest.TestCase):
         req = request()
         data = valid_pass(req)
         data['error_results'][0].update(verdict='error_present', basis='answer_text',
-                                        answer_quotes=[req.payload['candidate_answer']])
+                                        answer_evidence_ids=list(req.evidence_text))
         result = score_judgement(data, req)
         self.assertEqual(result['criterion_score'], 1)
         self.assertFalse(result['fully_correct'])
@@ -158,10 +158,10 @@ class JudgeProtocolTests(unittest.TestCase):
             with self.subTest(data=x), self.assertRaises(JudgeValidationError):
                 validate_judgement(x, req)
 
-    def test_invalid_verdicts_and_nonverbatim_quotes_rejected(self):
+    def test_invalid_verdicts_and_invalid_evidence_ids_rejected(self):
         req = request()
         for field, value in [('verdict', []), ('basis', {}), ('verdict', 'pass'),
-                             ('answer_quotes', ['a paraphrase not in the answer']),
+                             ('answer_evidence_ids', ['L999999']),
                              ('source_link_ids', ['unseen-source']), ('rationale', '')]:
             data = valid_pass(req)
             data['criterion_results'][0][field] = value
@@ -171,7 +171,7 @@ class JudgeProtocolTests(unittest.TestCase):
     def test_no_satisfaction_from_unexpressed_content(self):
         req = request()
         data = valid_pass(req)
-        data['criterion_results'][0].update(basis='omission', answer_quotes=[])
+        data['criterion_results'][0].update(basis='omission', answer_evidence_ids=[])
         with self.assertRaises(JudgeValidationError):
             validate_judgement(data, req)
 

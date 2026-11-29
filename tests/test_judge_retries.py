@@ -71,18 +71,18 @@ def fixture_runner(tmp_path, monkeypatch, answers, transport='sync'):
     return runner, fake
 
 
-def malformed_quotes():
+def malformed_evidence():
     c = request()
     missing = valid_pass(c)
-    missing['criterion_results'][0]['answer_quotes'] = []
+    missing['criterion_results'][0]['answer_evidence_ids'] = []
     wrong = valid_pass(c)
-    wrong['criterion_results'][0]['answer_quotes'] = ['not present']
+    wrong['criterion_results'][0]['answer_evidence_ids'] = ['L999999']
     return canonical(missing), canonical(wrong)
 
 
 @pytest.mark.parametrize('transport', ['sync', 'batch'])
 def test_two_protocol_failures_then_valid(tmp_path, monkeypatch, transport):
-    missing, wrong = malformed_quotes()
+    missing, wrong = malformed_evidence()
     final = canonical(valid_pass(request()))
     r, fake = fixture_runner(tmp_path, monkeypatch, [missing, wrong, final], transport)
     try:
@@ -96,8 +96,8 @@ def test_two_protocol_failures_then_valid(tmp_path, monkeypatch, transport):
         history = row['result']['judge_attempt_history']
         assert [a['status'] for a in history] == ['invalid', 'invalid', 'succeeded']
         assert [a['response']['text'] for a in history] == [missing, wrong, final]
-        assert 'requires a quotation' in history[0]['error']['message']
-        assert 'exact nonempty candidate substrings' in history[1]['error']['message']
+        assert 'requires an evidence ID' in history[0]['error']['message']
+        assert 'invalid answer evidence IDs' in history[1]['error']['message']
         assert row['result']['score']['fully_correct'] is True
         assert row['error'] is None
         assert len(fake.requests) == 3 and fake.requests[0] == fake.requests[1] == fake.requests[2]
@@ -134,7 +134,7 @@ def test_valid_adverse_or_unscorable_not_retried(tmp_path, monkeypatch, unscorab
     c = request()
     data = mock_judgement(c) if unscorable else valid_pass(c)
     if not unscorable:
-        data['criterion_results'][0].update(verdict='not_satisfied', basis='omission', answer_quotes=[])
+        data['criterion_results'][0].update(verdict='not_satisfied', basis='omission', answer_evidence_ids=[])
     r, fake = fixture_runner(tmp_path, monkeypatch, [canonical(data)])
     try:
         r.step('judge')

@@ -56,7 +56,7 @@ def test_secondary_reports_keep_predictions_separate_and_preserve_primary_approv
             continue
         result = row["result"]
         for criterion in result["judgement"]["criterion_results"]:
-            criterion.update(verdict="not_satisfied", basis="omission", answer_quotes=[],
+            criterion.update(verdict="not_satisfied", basis="omission", answer_evidence_ids=[],
                              rationale="Synthetic secondary disagreement for integration testing.")
         runner.store.update(row["id"], "succeeded", result=result)
     primary = calibration_report(runner, directory)

@@ -1,5 +1,5 @@
 # Protocol reference. Runtime judge model aliases are selected in the experiment config.
-protocol_version: heerbench-pointwise-judge-v1.0.1
+protocol_version: heerbench-pointwise-judge-v1.0.2
 retry_policy:
   max_total_automatic_attempts_per_judgement: 3
   retry_invalid_protocol_response: true
@@ -21,6 +21,9 @@ scoring:
   blind_generator_model: true
   blind_experimental_condition: true
   exact_verdict_coverage_required: true
+  answer_evidence: numbered_original_nonblank_lines
+  answer_quotes: programmatically_extracted_from_selected_ids
+  max_answer_evidence_ids_per_verdict: 5
   missing_verdict_policy: protocol_failure
   ambiguous_reference_policy: unscorable_and_review
   aggregate_error_severity_weights: false

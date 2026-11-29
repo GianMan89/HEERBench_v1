@@ -10,7 +10,7 @@ import hashlib
 import json
 from typing import Any, Iterable, Mapping
 
-PROMPT_VERSION = "heerbench-pointwise-judge-v1.0.1"
+PROMPT_VERSION = "heerbench-pointwise-judge-v1.0.2"
 MAX_JUDGE_ATTEMPTS = 3
 SYSTEM_PROMPT = """You assess one answer to a bounded military staff analytical task.
 Return only JSON matching the supplied response schema. Give one explicit verdict for
@@ -74,33 +74,32 @@ error only when that particular error check explicitly defines it as one. Missin
 caveat does not by itself assert its opposite. Assess errors within their stated scope.
 
 For each verdict give a short criterion-level justification, not a chain-of-thought.
+The candidate_answer is an ordered array of original answer lines. Each nonblank line
+has an evidence_id (for example L3); whitespace-only lines have a null evidence_id.
+Read the complete answer. Select relevant evidence_id values in answer_evidence_ids;
+do NOT copy or paraphrase the answer into a quotation field. Python reconstructs
+exact original evidence text from your selected IDs. Select only the lines that
+support the particular verdict (up to five distinct IDs). Never cite a null ID.
 Follow these evidence rules for EVERY record, including error_absent:
-- basis=answer_text: at least one nonempty exact contiguous substring of candidate_answer
-  is mandatory in answer_quotes. Use this basis for satisfied, explicit contradictions,
-  affirmative textual evidence that an error is absent, or errors actually asserted.
+- basis=answer_text: at least one valid answer evidence ID is mandatory. Use this
+  basis for satisfied, explicit contradictions, affirmative textual evidence that
+  an error is absent, or errors actually asserted.
 - basis=omission: use for a missing positive requirement, an absent error when no
-  relevant assertion was made, or an error explicitly defined by the rubric as an
-  omission. Use answer_quotes=[] if no relevant text exists. Do not invent evidence.
+  relevant assertion was made, or an error explicitly defined as an omission.
+  Use answer_evidence_ids=[] if there is no relevant text. Do not invent evidence.
 - basis=ambiguity: use only with unscorable, for genuinely unresolved evidence or a
-  reference defect, not ordinary missing required content. Quotes are optional.
-A satisfied verdict MUST use answer_text. Every answer_text record MUST have a quote.
-Copy short, distinctive passages directly from the decoded candidate_answer string,
-not from the reference, source documents, question or your own rationale. Keep case,
-spaces, punctuation, Unicode characters and Markdown markers exactly as they occur.
-Do not normalize typography, insert ellipses, combine disjoint fragments in one quote,
-or add enclosing quotation marks as part of the quoted text. JSON escaping must decode
-back to the original characters. Use multiple separate short quotations when needed
-(maximum five). If you cannot copy a long passage exactly, select a shorter exact
-substring that still supports the finding. Do not change a substantive verdict merely
-to avoid supplying evidence. No empty strings in answer_quotes.
+  reference defect, not ordinary missing required content. Evidence IDs are optional.
+A satisfied verdict MUST use answer_text. Every answer_text record MUST cite at
+least one supplied answer evidence ID. Do not change a substantive verdict merely
+to avoid supplying evidence.
 Cite only supplied source_link_id values in source_link_ids when relevant.
-A source_fidelity error_present verdict requires basis=answer_text, at least one exact
-answer quotation, and at least one relevant source link.
-Before returning JSON, check every record: all required IDs occur exactly once, every
-answer_text has a quotation, every quotation is a literal candidate_answer substring,
-and each unscorable uses ambiguity (and vice versa). Do not invent identifiers. Put
-unresolved issues in review_notes. Do not calculate an overall score; the harness
-calculates it.
+A source_fidelity error_present verdict requires basis=answer_text, at least one
+answer evidence ID, and at least one relevant model-visible source link.
+Before returning JSON, check every record: all required rubric IDs occur exactly
+once, every answer_text record has evidence, every evidence ID is supplied in the
+candidate_answer, and each unscorable uses ambiguity (and vice versa). Do not invent
+identifiers. Put unresolved issues in review_notes. Do not calculate an overall score;
+the harness calculates it.
 """
 
 
@@ -116,6 +115,12 @@ def _sha(value: Any) -> str:
     return hashlib.sha256(_canonical(value).encode("utf-8")).hexdigest()
 
 
+def _candidate_lines(candidate: str) -> list[dict[str, Any]]:
+    """Lossless ordered line representation; blank lines are not citable evidence."""
+    return [{"evidence_id": f"L{i}" if line.strip() else None, "text": line}
+            for i, line in enumerate(candidate.splitlines(keepends=True), 1)]
+
+
 @dataclass(frozen=True)
 class JudgeRequest:
     system: str
@@ -126,8 +131,19 @@ class JudgeRequest:
     schema_name: str = "heerbench_pointwise_judgement"
 
     @property
+    def evidence_text(self) -> dict[str, str]:
+        return {line["evidence_id"]: line["text"] for line in
+                _candidate_lines(self.payload["candidate_answer"]) if line["evidence_id"] is not None}
+
+    @property
+    def wire_payload(self) -> dict[str, Any]:
+        # Keep the unmodified candidate string in the hashed contract and send
+        # its lossless numbered representation once, not a second copy of it.
+        return {**self.payload, "candidate_answer": _candidate_lines(self.payload["candidate_answer"])}
+
+    @property
     def user_text(self) -> str:
-        return _canonical(self.payload)
+        return _canonical(self.wire_payload)
 
     @property
     def messages(self) -> list[dict[str, str]]:
@@ -156,17 +172,22 @@ def _unique(records: list[dict[str, Any]], key: str, kind: str) -> None:
         raise ValueError(f"Duplicate {kind} identifiers")
 
 
-def _verdict_schema(id_field: str, identifiers: list[str], choices: list[str]) -> dict:
+def _verdict_schema(id_field: str, identifiers: list[str], choices: list[str],
+                    evidence_ids: list[str]) -> dict:
     id_schema: dict[str, Any] = {"type": "string"}
     if identifiers:
         id_schema["enum"] = identifiers
+    evidence_item = {"type": "string"}
+    if evidence_ids:
+        evidence_item["enum"] = evidence_ids
     return {"type": "object", "additionalProperties": False,
-            "required": [id_field, "verdict", "basis", "answer_quotes", "source_link_ids", "rationale"],
+            "required": [id_field, "verdict", "basis", "answer_evidence_ids", "source_link_ids", "rationale"],
             "properties": {
                 id_field: id_schema,
                 "verdict": {"type": "string", "enum": choices},
                 "basis": {"type": "string", "enum": ["answer_text", "omission", "ambiguity"]},
-                "answer_quotes": {"type": "array", "items": {"type": "string"}, "maxItems": 5},
+                "answer_evidence_ids": {"type": "array", "items": evidence_item,
+                                        "maxItems": min(5, len(evidence_ids)), "uniqueItems": True},
                 "source_link_ids": {"type": "array", "items": {"type": "string"}},
                 "rationale": {"type": "string", "minLength": 1, "maxLength": 1600},
             }}
@@ -245,15 +266,17 @@ def build_judge_request(
                "acceptable_alternatives": list(question.get("acceptable_alternatives", [])),
                "positive_criteria": criteria, "error_checks": checks,
                "sources": sources, "candidate_answer": candidate_text}
+    evidence_ids = [line["evidence_id"] for line in _candidate_lines(candidate_text)
+                    if line["evidence_id"] is not None]
     schema = {"type": "object", "additionalProperties": False,
               "required": ["criterion_results", "error_results", "review_notes"],
               "properties": {
                   "criterion_results": {"type": "array", "minItems": len(criteria), "maxItems": len(criteria),
                                         "items": _verdict_schema("criterion_id", [x["criterion_id"] for x in criteria],
-                                                                 ["satisfied", "not_satisfied", "unscorable"])},
+                                                                 ["satisfied", "not_satisfied", "unscorable"], evidence_ids)},
                   "error_results": {"type": "array", "minItems": len(checks), "maxItems": len(checks),
                                     "items": _verdict_schema("error_id", [x["error_id"] for x in checks],
-                                                             ["error_present", "error_absent", "unscorable"])},
+                                                             ["error_present", "error_absent", "unscorable"], evidence_ids)},
                   "review_notes": {"type": "string", "maxLength": 4000},
               }}
     return JudgeRequest(system_prompt or SYSTEM_PROMPT, payload, schema, _sha(payload))
@@ -296,14 +319,18 @@ def build_judge_api_request(contract: JudgeRequest, request_id: str, model: str,
             documents[doc_id] = text
         sources.append(record)
     prefix = _canonical({"complete_scenario_documents": documents}) if documents else ""
-    payload = {**contract.payload, "sources": sources}
+    payload = {**contract.wire_payload, "sources": sources}
     task = _canonical({"evaluation": payload, "required_response_schema": contract.response_schema})
     return GenerationRequest(request_id=request_id, model=model, system=contract.system,
                              prefix=prefix, task=task, max_output_tokens=max_output_tokens)
 
 
 def validate_judgement(raw: str | Mapping[str, Any], request: JudgeRequest) -> dict[str, Any]:
-    """Validate JSON shape, exact ID coverage, allowed labels and support quotations.
+    """Validate JSON shape, exact rubric coverage, labels and answer evidence IDs.
+
+    Derive quotations from the immutable candidate, never from model-generated
+    text. Stored normalized mappings may contain those derived quotations; if
+    present, verify they match exactly on revalidation.
 
     No verdict is inferred for an omitted record. Failure here should be logged as
     ``judge_status=failed`` and may be retried under the preregistered retry policy.
@@ -311,7 +338,8 @@ def validate_judgement(raw: str | Mapping[str, Any], request: JudgeRequest) -> d
     """
     if _sha(request.payload) != request.payload_hash:
         raise JudgeValidationError("Judge request payload changed after construction")
-    if isinstance(raw, str):
+    from_provider = isinstance(raw, str)
+    if from_provider:
         text = raw.strip()
         if text.startswith("```json\n") and text.endswith("\n```"):
             text = text[8:-4]
@@ -332,7 +360,8 @@ def validate_judgement(raw: str | Mapping[str, Any], request: JudgeRequest) -> d
                           if x.get("scope") != "authoritative_reference"}
     fidelity_ids = {x["error_id"] for x in request.payload["error_checks"]
                     if x.get("category") == "source_fidelity"}
-    candidate = request.payload["candidate_answer"]
+    evidence = request.evidence_text
+    normalized = {}
     sections = [("criterion_results", "criterion_id", set(request.criterion_ids),
                  {"satisfied", "not_satisfied", "unscorable"}),
                 ("error_results", "error_id", set(request.error_ids),
@@ -342,8 +371,11 @@ def validate_judgement(raw: str | Mapping[str, Any], request: JudgeRequest) -> d
         if not isinstance(records, list):
             raise JudgeValidationError(f"{name} must be a list")
         found = []
+        normalized[name] = []
+        fields = {id_field, "verdict", "basis", "answer_evidence_ids", "source_link_ids", "rationale"}
         for record in records:
-            if not isinstance(record, dict) or set(record) != {id_field, "verdict", "basis", "answer_quotes", "source_link_ids", "rationale"}:
+            if not isinstance(record, dict) or (set(record) != fields and
+                    (from_provider or set(record) != fields | {"answer_quotes"})):
                 raise JudgeValidationError(f"Invalid record shape in {name}")
             if not isinstance(record[id_field], str):
                 raise JudgeValidationError("Judge identifier must be text")
@@ -356,11 +388,16 @@ def validate_judgement(raw: str | Mapping[str, Any], request: JudgeRequest) -> d
                 raise JudgeValidationError("Unscorable verdicts must use ambiguity basis, and conversely")
             if not isinstance(record["rationale"], str) or not record["rationale"].strip() or len(record["rationale"]) > 1600:
                 raise JudgeValidationError("A short nonempty justification is required")
-            quotes = record["answer_quotes"]
-            if not isinstance(quotes, list) or len(quotes) > 5 or any(not isinstance(x, str) or not x or x not in candidate for x in quotes):
-                raise JudgeValidationError(f"Answer quotations must be exact nonempty candidate substrings ({record[id_field]})")
-            if record["basis"] == "answer_text" and not quotes:
-                raise JudgeValidationError(f"An answer_text finding requires a quotation ({record[id_field]})")
+            ids = record["answer_evidence_ids"]
+            if (not isinstance(ids, list) or len(ids) > 5 or
+                    any(not isinstance(i, str) or i not in evidence for i in ids) or
+                    len(ids) != len(set(ids))):
+                raise JudgeValidationError(f"Unknown, duplicate or invalid answer evidence IDs ({record[id_field]})")
+            if record["basis"] == "answer_text" and not ids:
+                raise JudgeValidationError(f"An answer_text finding requires an evidence ID ({record[id_field]})")
+            quotes = [evidence[i] for i in ids]
+            if "answer_quotes" in record and record["answer_quotes"] != quotes:
+                raise JudgeValidationError(f"Stored quotations differ from selected original answer lines ({record[id_field]})")
             if record["verdict"] == "satisfied" and record["basis"] != "answer_text":
                 raise JudgeValidationError("Satisfied content requires a textual finding")
             refs = record["source_link_ids"]
@@ -371,14 +408,15 @@ def validate_judgement(raw: str | Mapping[str, Any], request: JudgeRequest) -> d
             if (name == "error_results" and record[id_field] in fidelity_ids
                     and record["verdict"] == "error_present"
                     and (record["basis"] != "answer_text" or not set(refs) & visible_source_ids)):
-                raise JudgeValidationError("A source-fidelity error requires a quoted assertion and a model-visible source link")
+                raise JudgeValidationError("A source-fidelity error requires answer evidence and a model-visible source link")
+            normalized[name].append({**record, "answer_quotes": quotes})
         if len(found) != len(set(found)):
             raise JudgeValidationError(f"Duplicate identifiers in {name}")
         if set(found) != expected:
             raise JudgeValidationError(f"{name} must cover exactly all expected identifiers")
     # Return in the predefined rubric order, independent of judge output order.
-    cr = {x["criterion_id"]: x for x in result["criterion_results"]}
-    er = {x["error_id"]: x for x in result["error_results"]}
+    cr = {x["criterion_id"]: x for x in normalized["criterion_results"]}
+    er = {x["error_id"]: x for x in normalized["error_results"]}
     return {"criterion_results": [cr[i] for i in request.criterion_ids],
             "error_results": [er[i] for i in request.error_ids],
             "review_notes": result["review_notes"]}
@@ -430,7 +468,7 @@ def mock_judgement(request: JudgeRequest) -> dict[str, Any]:
     """
     def item(key: str, identifier: str) -> dict:
         return {key: identifier, "verdict": "unscorable", "basis": "ambiguity",
-                "answer_quotes": [], "source_link_ids": [],
+                "answer_evidence_ids": [], "source_link_ids": [],
                 "rationale": "MOCK ONLY — no model judgement was performed."}
     return {"criterion_results": [item("criterion_id", i) for i in request.criterion_ids],
             "error_results": [item("error_id", i) for i in request.error_ids],

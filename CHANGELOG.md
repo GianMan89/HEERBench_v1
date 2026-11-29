@@ -1,5 +1,10 @@
 # Release notes
 
+## 1.0.1 evidence-ID correction (judge protocol 1.0.2)
+
+- Replace judge-generated exact quotations with distinct IDs of numbered original nonblank answer lines. Preserve complete answer text and deterministically store original line text as evidence. Invalid IDs, missing required evidence, invalid source links and incomplete rubric coverage still fail validation.
+- Retain the primary Luna medium-effort profile, 16,384-token cap, batch/cache settings, zero default secondary fraction and first-valid-response retry policy. Reuse the reviewed 60-answer panel in a fresh judge-only fork; do not copy old judgements or approvals. See `docs/JUDGE_RESTART.md`.
+
 ## 1.0.1 judge-budget correction
 
 - Primary judge GPT-6 Luna now uses medium effort and an explicit 16,384-token output budget (including reasoning). Strict JSON, quotation validation, caching and retry policy are unchanged.

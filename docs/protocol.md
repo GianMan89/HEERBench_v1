@@ -202,8 +202,9 @@ wording is acceptable; a competing military conclusion is not substituted. Neith
 policy requires an exact answer string. Hidden solution facts cannot be used to
 accuse a target of contradicting information it never received. The judge returns a structured
 verdict for every criterion and error check, with a short justification. A schema
-validator checks IDs, completeness, allowed verdicts and exact candidate quotations
-before scoring. The first protocol-valid response is accepted. An invalid judge
+validator checks IDs, completeness, allowed verdicts and selected original answer-line
+IDs before scoring. The harness extracts the original evidence text without asking
+the judge to reproduce quotations. The first protocol-valid response is accepted. An invalid judge
 response can be retried, with at most three total attempts, including the first.
 All raw attempts, errors and usage are retained. Retry policy is independent of
 whether the judgement is favourable to the target model. Malformed

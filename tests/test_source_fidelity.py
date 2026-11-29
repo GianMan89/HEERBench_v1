@@ -33,11 +33,11 @@ def fixture():
 
 def judgement(req):
     return {"criterion_results": [{"criterion_id": req.criterion_ids[0], "verdict": "satisfied",
-                                    "basis": "answer_text", "answer_quotes": ["Minus 20 degrees Celsius is forecast."],
+                                    "basis": "answer_text", "answer_evidence_ids": ["L1"],
                                     "source_link_ids": [req.payload["sources"][0]["source_link_id"]],
                                     "rationale": "The required forecast is stated."}],
             "error_results": [{"error_id": req.error_ids[0], "verdict": "error_present",
-                               "basis": "answer_text", "answer_quotes": ["Authorization has been granted."],
+                               "basis": "answer_text", "answer_evidence_ids": ["L1"],
                                "source_link_ids": [req.payload["sources"][0]["source_link_id"]],
                                "rationale": "The source says authorization is pending."}],
             "review_notes": ""}
@@ -62,20 +62,20 @@ def test_extra_false_claim_is_separate_from_positive_coverage():
     assert score["negative_error_rate"] is None
 
 
-@pytest.mark.parametrize("change", ["omission", "no_source", "unknown_source", "paraphrased_quote"])
+@pytest.mark.parametrize("change", ["omission", "no_source", "unknown_source", "unknown_evidence"])
 def test_source_fidelity_error_requires_auditable_support(change):
     q, source, answer = fixture()
     req = build_judge_request(q, answer, [source])
     result = judgement(req)
     error = result["error_results"][0]
     if change == "omission":
-        error.update(basis="omission", answer_quotes=[])
+        error.update(basis="omission", answer_evidence_ids=[])
     elif change == "no_source":
         error["source_link_ids"] = []
     elif change == "unknown_source":
         error["source_link_ids"] = ["not-supplied"]
     else:
-        error["answer_quotes"] = ["Permission is approved."]
+        error["answer_evidence_ids"] = ["L999999"]
     with pytest.raises(JudgeValidationError):
         score_judgement(result, req)
 
@@ -84,7 +84,7 @@ def test_ambiguous_source_fidelity_is_unscorable_not_a_false_error():
     q, source, answer = fixture()
     req = build_judge_request(q, answer, [source])
     result = judgement(req)
-    result["error_results"][0].update(verdict="unscorable", basis="ambiguity", answer_quotes=[],
+    result["error_results"][0].update(verdict="unscorable", basis="ambiguity", answer_evidence_ids=[],
                                       rationale="Source status cannot be resolved.")
     score = score_judgement(result, req)
     assert score["source_fidelity_error"] is None
