@@ -33,7 +33,6 @@ groups:
   - qwen35_9b
   - gemma4_31b
   frontier:
-  - muse_spark13
   - claude_opus5
   - glm53
   - gpt6_astra
