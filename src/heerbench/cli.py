@@ -68,6 +68,12 @@ def parser():
     judge.add_argument('--max-requests', type=int)
     judge.add_argument('--concurrency', type=int, default=1,
                       help='Maximum concurrent standard API requests (default 1); native batches unchanged')
+    judge.add_argument('--transport', choices=['standard'],
+                       help='Use synchronous requests for new judge attempts; frozen configuration unchanged')
+    judge.add_argument('--cancel-batches', action='store_true',
+                       help='Cancel/collect outstanding OpenAI judge batches only; do not dispatch new requests')
+    judge.add_argument('--resume-only', action='store_true',
+                       help='Resume already prepared judge requests without preparing additional models')
     judge.add_argument('--approval', type=Path)
     judge.add_argument('--heldout-report', type=Path)
     prep = sub.add_parser('judge-prepare', help='Freeze blinded judge requests and the secondary sample')
@@ -187,7 +193,8 @@ def _judge_study(args, paths, ids):
     for path in paths:
         r = Runner(path)
         try:
-            if args.command == 'judge-prepare' or args.study:
+            if args.command == 'judge-prepare' or (args.study and not (
+                    getattr(args, 'cancel_batches', False) or getattr(args, 'resume_only', False))):
                 prepared.append({'segment': str(path), **prepare_judges(r,
                     validation_selection=getattr(args, 'selection', None),
                     validation_repetitions=getattr(args, 'repetitions', 1),
@@ -211,10 +218,13 @@ def _judge_study(args, paths, ids):
         selection = {'study': args.study, 'requested_models': sorted(models),
                      'requested_repetitions': {k: sorted(v) for k, v in repetitions.items()},
                      'segments': [str(p) for p in paths]}
-        return {**execute_study(selection, kind='judge', max_requests=args.max_requests, concurrency=args.concurrency), 'prepared': prepared}
+        return {**execute_study(selection, kind='judge', max_requests=args.max_requests,
+                                concurrency=args.concurrency, transport=args.transport,
+                                cancel_batches=args.cancel_batches), 'prepared': prepared}
     r = Runner(paths[0])
     try:
-        return r.step('judge', args.max_requests, concurrency=args.concurrency)
+        return r.step('judge', args.max_requests, concurrency=args.concurrency,
+                      transport=args.transport, cancel_batches=args.cancel_batches)
     finally:
         r.close()
 

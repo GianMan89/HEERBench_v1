@@ -371,7 +371,9 @@ class Runner:
         print(f"[HEERBench] {kind} {complete}/{sum(counts.values())} complete | {phase}{detail}"
               + (f" | {states}" if states else ""), file=sys.stderr, flush=True)
 
-    def step(self, kind: str = "generation", max_requests: int | None = None, *, model_ids=None, repetitions=None, concurrency: int = 1) -> dict:
+    def step(self, kind: str = "generation", max_requests: int | None = None, *, model_ids=None,
+             repetitions=None, concurrency: int = 1, transport: str | None = None,
+             cancel_batches: bool = False) -> dict:
         """Resume once: collect completed batches, then dispatch dependency-ready work.
 
         Native batches return immediately. Invoke again after completion for the next wave.
@@ -379,6 +381,10 @@ class Runner:
         """
         if type(concurrency) is not int or concurrency < 1:
             raise ValueError("concurrency must be a positive integer")
+        if transport not in {None, "standard"} or (kind != "judge" and (transport or cancel_batches)):
+            raise ValueError("Transport override and batch cancellation are supported only for judging")
+        def mode_for(record):
+            return transport or effective_transport(self.cfg, self.model(record["plan"]))
         with self.store.lock():
             if kind == "generation" and self.cfg.get("reused_generation_only"):
                 raise ValueError("This is a judge-development fork with fixed target responses. Target generation is disabled.")
@@ -406,7 +412,20 @@ class Runner:
                 self.store.event(None, "standard_concurrency", {"kind": kind, "max_concurrent_requests": concurrency,
                                  "model_ids": sorted(model_ids) if model_ids is not None else None})
             self._progress(kind, "starting/resuming", model_ids=model_ids, repetitions=repetitions)
-            self._collect(kind, model_ids, repetitions)
+            if transport is not None or cancel_batches:
+                self.store.event(None, "judge_transport_control", {"transport": transport,
+                    "cancel_batches": cancel_batches,
+                    "model_ids": sorted(model_ids) if model_ids is not None else None})
+            self._collect(kind, model_ids, repetitions, cancel_batches=cancel_batches,
+                          resume_cancelled=(kind == "judge" and (transport == "standard" or cancel_batches)))
+            # Cancel mode is collect-only. Standard mode will not dispatch any
+            # requests in a selected segment with unresolved earlier batch jobs.
+            if cancel_batches or (transport == "standard" and self._unresolved_batches(kind, model_ids, repetitions)):
+                self.store.export()
+                self._progress(kind, "batch cancellation/collection only" if cancel_batches else
+                               "waiting for unresolved batch jobs; no new requests dispatched",
+                               model_ids=model_ids, repetitions=repetitions)
+                return self.status()
             count = 0
             while max_requests is None or count < max_requests:
                 ready = self.ready(kind, model_ids, repetitions)
@@ -414,7 +433,7 @@ class Runner:
                     break
                 remaining = (max_requests - count) if max_requests is not None else len(ready)
                 record = ready[0]
-                mode = effective_transport(self.cfg, self.model(record["plan"]))
+                mode = mode_for(record)
                 if self.cfg["is_mock"]:
                     for current in ready[:remaining]:
                         self._mock(current)
@@ -427,7 +446,7 @@ class Runner:
                     count += used
                     self._progress(kind, "batch submission recorded", model_ids=model_ids, repetitions=repetitions)
                 else:
-                    standard = [r for r in ready if effective_transport(self.cfg, self.model(r["plan"])) == "standard"]
+                    standard = [r for r in ready if mode_for(r) == "standard"]
                     if concurrency > 1:
                         count += self._standard_parallel(standard[:remaining], kind, concurrency,
                                                          model_ids=model_ids, repetitions=repetitions)
@@ -594,7 +613,12 @@ class Runner:
                 self._failure(record, exc)
         return len(chosen)
 
-    def _collect(self, kind, model_ids=None, repetitions=None):
+    def _unresolved_batches(self, kind, model_ids=None, repetitions=None):
+        return any(b["state"] in {"submitted", "collecting", "submitting", "uncertain"}
+                   and any(selected_record(self.store.get(i), model_ids, repetitions) for i in b["task_ids"])
+                   for b in self.store.batches(kind))
+
+    def _collect(self, kind, model_ids=None, repetitions=None, *, cancel_batches=False, resume_cancelled=False):
         if self.cfg["is_mock"]:
             return
         for batch in self.store.batches(kind):
@@ -607,6 +631,15 @@ class Runner:
             handle = BatchHandle.from_dict(batch["handle"])
             status = provider.poll_batch(handle)
             self.store.event(None, "batch_poll", status.to_dict())
+            if (cancel_batches and handle.provider == "openai_responses" and
+                    not status.terminal and status.raw.get("status") == "in_progress"):
+                # Do not cancel work belonging to models outside the requested scope.
+                if not all(selected_record(r, model_ids, repetitions) for r in records):
+                    raise ValueError("Selected models share an active judge batch with other models; cancel using the full study scope")
+                self.store.event(None, "judge_batch_cancel_requested", {"batch_id": handle.batch_id,
+                    "submission_id": batch["id"]})
+                status = provider.cancel_batch(handle)
+                self.store.event(None, "batch_poll", status.to_dict())
             if not status.terminal:
                 continue
             self.store.batch(batch["id"], batch["model_id"], kind, "collecting", batch["task_ids"], handle.to_dict())
@@ -620,7 +653,22 @@ class Runner:
                 if item["status"] == "succeeded":
                     self._finish(record, item["response"])
                 else:
-                    self.store.update(record["id"], "failed", error=item["error"])
+                    error = item["error"] or {}
+                    unfinished = (status.status == "cancelled" and
+                                  (error.get("kind") == "missing_batch_result" or error.get("code") == "batch_cancelled"))
+                    if (resume_cancelled and handle.provider == "openai_responses" and unfinished):
+                        from .judge import MAX_JUDGE_ATTEMPTS
+                        limit = min(self.cfg["execution"]["max_attempts"], MAX_JUDGE_ATTEMPTS)
+                        # Count the original submission as an attempt, conservatively.
+                        # The frozen request, previous invalid responses and events stay intact.
+                        next_state = "pending" if record["attempts"] < limit else "failed"
+                        detail = {"kind": "batch_unfinished", "provider_batch_id": handle.batch_id,
+                                  "terminal_batch_status": status.status, "provider_error": error,
+                                  "next_state": next_state, "attempt_limit": limit}
+                        self.store.event(record["id"], "judge_batch_transport_recovery", detail)
+                        self.store.update(record["id"], next_state, error=detail)
+                    else:
+                        self.store.update(record["id"], "failed", error=error)
             self.store.batch(batch["id"], batch["model_id"], kind, "collected", batch["task_ids"], handle.to_dict())
 
     def recover(self, ids: list[str], reason: str):

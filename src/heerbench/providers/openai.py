@@ -120,6 +120,26 @@ class OpenAIResponsesProvider(Provider):
 
     def poll_batch(self, handle: BatchHandle) -> BatchStatus:
         raw = self._json("GET", "/batches/" + handle.batch_id)
+        return self._batch_status(handle, raw)
+
+    def cancel_batch(self, handle: BatchHandle) -> BatchStatus:
+        if handle.provider != self.kind:
+            raise ProviderError("configuration", "Batch provider does not match adapter")
+        try:
+            raw = self._json("POST", "/batches/" + handle.batch_id + "/cancel", submission=True)
+        except ProviderError as exc:
+            # The job may have finished while the cancellation was sent. A
+            # fresh read, not a second cancellation, resolves this race.
+            if exc.http_status not in {400, 409}:
+                raise
+            status = self.poll_batch(handle)
+            if status.terminal or status.raw.get("status") == "cancelling":
+                return status
+            raise
+        return self._batch_status(handle, raw)
+
+    @staticmethod
+    def _batch_status(handle: BatchHandle, raw: dict) -> BatchStatus:
         statuses = {"validating": "queued", "in_progress": "running", "finalizing": "running",
                     "completed": "completed", "failed": "failed", "expired": "expired",
                     "cancelling": "running", "cancelled": "cancelled"}
@@ -132,6 +152,7 @@ class OpenAIResponsesProvider(Provider):
                       requests_by_id: Mapping[str, GenerationRequest]) -> list[dict[str, Any]]:
         status = self._batch_ready(handle)
         records = []
+        completed_rows = 0
         for key in ("output_file_id", "error_file_id"):
             file_id = status.raw.get(key)
             if not file_id:
@@ -142,7 +163,20 @@ class OpenAIResponsesProvider(Provider):
                 error = row.get("error")
                 if code is not None and code != 200:
                     error = {"kind": "http", "http_status": code, "body": response.get("body")}
+                if code == 200 and error is None and response.get("body") is not None:
+                    completed_rows += 1
                 records.append((row.get("custom_id"), response.get("body"), error))
+        # Never infer a missing response was not executed if the cancelled
+        # batch's provider counts and returned completed rows disagree.
+        if status.status == "cancelled":
+            counts = status.raw.get("request_counts") or {}
+            if (counts.get("total") != len(handle.request_ids) or
+                    type(counts.get("completed")) is not int or
+                    type(counts.get("failed")) is not int or
+                    not 0 <= counts["failed"] <= counts["total"] - counts["completed"] or
+                    completed_rows != counts["completed"] or
+                    len(records) < counts["completed"] + counts["failed"]):
+                raise ProviderError("batch_identity", "Cancelled batch result files disagree with provider request counts; do not resubmit")
         return self._collect_records(handle, requests_by_id, records)
 
 
