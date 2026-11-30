@@ -132,7 +132,7 @@ def prepare_study(cfg: dict, runs_root: str | Path, study: str) -> dict:
             "note": "Completed requests are retained. Repetitions are totals within this study, not extra reruns."}
 
 
-def execute_study(selection: dict, *, kind: str = "generation", max_requests: int | None = None) -> dict:
+def execute_study(selection: dict, *, kind: str = "generation", max_requests: int | None = None, concurrency: int = 1) -> dict:
     models = set(selection["requested_models"])
     repetitions = selection["requested_repetitions"]
     checks = []
@@ -153,7 +153,7 @@ def execute_study(selection: dict, *, kind: str = "generation", max_requests: in
         runner = Runner(path)
         try:
             before = sum(r["attempts"] for r in runner.store.rows(kind))
-            state = runner.step(kind, max_requests=remaining, model_ids=models, repetitions=repetitions)
+            state = runner.step(kind, max_requests=remaining, model_ids=models, repetitions=repetitions, concurrency=concurrency)
             after = sum(r["attempts"] for r in runner.store.rows(kind))
             if remaining is not None:
                 remaining -= after - before

@@ -126,6 +126,8 @@ Alternatively select `--group default` or `--group frontier`. `configs/frontier.
 
 The main configuration uses native batch execution for OpenAI and Anthropic. Google/Gemini and OpenRouter run synchronously at standard rates. Existing Gemini batches remain collectable with the same run command. Batch commands can return while jobs are still pending; repeat the command to collect completed jobs and advance dependent waves. `status` shows jobs and request states.
 
+Use `--concurrency 10` on `run` or `judge` for up to ten simultaneous standard API calls per invocation. Native batches are unchanged; the default is one standard call at a time. E3 children wait for committed parent results, and completed responses are retained. With parallel standard execution, Ctrl+C stops new admissions and waits for in-flight calls to be recorded before returning. Provider capacity and rate limits may require a smaller concurrency. Do not run multiple writers in the same segment.
+
 Once the selected target generations are complete and the judge has a recorded held-out acceptance:
 
 ```powershell

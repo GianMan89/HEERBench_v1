@@ -61,9 +61,13 @@ def parser():
     run.add_argument('--repetitions', type=int, help='Total desired repetitions per selected model, not extra repetitions')
     run.add_argument('--plan-only', action='store_true', help='Prepare immutable segments without API calls')
     run.add_argument('--max-requests', type=int)
+    run.add_argument('--concurrency', type=int, default=1,
+                      help='Maximum concurrent standard API requests (default 1); native batches unchanged')
     judge = sub.add_parser('judge', help='Prepare/resume judging of selected completed models')
     _study_options(judge, models=True)
     judge.add_argument('--max-requests', type=int)
+    judge.add_argument('--concurrency', type=int, default=1,
+                      help='Maximum concurrent standard API requests (default 1); native batches unchanged')
     judge.add_argument('--approval', type=Path)
     judge.add_argument('--heldout-report', type=Path)
     prep = sub.add_parser('judge-prepare', help='Freeze blinded judge requests and the secondary sample')
@@ -207,10 +211,10 @@ def _judge_study(args, paths, ids):
         selection = {'study': args.study, 'requested_models': sorted(models),
                      'requested_repetitions': {k: sorted(v) for k, v in repetitions.items()},
                      'segments': [str(p) for p in paths]}
-        return {**execute_study(selection, kind='judge', max_requests=args.max_requests), 'prepared': prepared}
+        return {**execute_study(selection, kind='judge', max_requests=args.max_requests, concurrency=args.concurrency), 'prepared': prepared}
     r = Runner(paths[0])
     try:
-        return r.step('judge', args.max_requests)
+        return r.step('judge', args.max_requests, concurrency=args.concurrency)
     finally:
         r.close()
 
@@ -221,6 +225,8 @@ def main(argv=None):
     try:
         if getattr(args, 'max_requests', None) is not None and args.max_requests < 1:
             raise ValueError('max-requests must be positive')
+        if getattr(args, 'concurrency', 1) < 1:
+            raise ValueError('concurrency must be positive')
         if args.command == 'validate':
             result = Dataset(args.dataset or project_root() / 'data/heerbench_v1').validate()
         elif args.command == 'models':
@@ -243,7 +249,7 @@ def main(argv=None):
                 if args.study or args.models or args.group or args.config or args.pilot or args.repetitions or args.plan_only:
                     raise ValueError('Frozen run paths resume their original configuration. Use --study to select/add models or repetitions.')
                 runner = Runner(args.run)
-                result = runner.step(max_requests=args.max_requests)
+                result = runner.step(max_requests=args.max_requests, concurrency=args.concurrency)
             else:
                 from .studies import prepare_study, execute_study
                 config_path = args.config or project_root() / ('configs/pilot.yaml' if args.pilot else 'configs/main.yaml')
@@ -251,7 +257,7 @@ def main(argv=None):
                                   pilot=args.pilot, repetitions=args.repetitions)
                 study = args.study or ('pilot' if cfg['mode'] == 'pilot' else 'main')
                 selected = prepare_study(cfg, args.runs_root, study)
-                result = selected if args.plan_only else execute_study(selected, max_requests=args.max_requests)
+                result = selected if args.plan_only else execute_study(selected, max_requests=args.max_requests, concurrency=args.concurrency)
                 result['plan_only'] = args.plan_only
         elif args.command == 'report':
             from .aggregation import consolidate_runs
@@ -315,6 +321,9 @@ def main(argv=None):
                 runner.adopt_batch(args.submission_id, args.provider_batch_id, args.reason)
                 result = runner.status()
         print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
+    except KeyboardInterrupt:
+        print('HEERBench: interrupted; completed responses are saved. Check status before resuming.', file=sys.stderr)
+        raise SystemExit(130) from None
     except (ValueError, FileNotFoundError, RuntimeError, KeyError) as exc:
         print(f'HEERBench: {exc}', file=sys.stderr)
         raise SystemExit(2) from None

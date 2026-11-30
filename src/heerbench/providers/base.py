@@ -7,6 +7,8 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import Any, Mapping, Sequence
 
+from threading import Lock
+
 import httpx
 
 from ..credentials import CredentialError, read_api_key, redact_sensitive, reject_inline_credentials
@@ -147,6 +149,7 @@ class Provider:
         # Defer networking setup until an actual operation. Offline validation and
         # request planning must not require credentials or a configured proxy.
         self._client = client
+        self._client_lock = Lock()
         self._owns_client = client is None
 
     def close(self) -> None:
@@ -167,9 +170,11 @@ class Provider:
                  **kwargs: Any) -> httpx.Response:
         """Exactly one HTTP attempt. Caller journals and decides whether to retry."""
         headers = {**self._headers(), **kwargs.pop("headers", {})}
-        if self._client is None:
-            self._client = httpx.Client(timeout=float(self.config.get("timeout_seconds", 180)),
-                                        follow_redirects=False)
+        # HTTPX clients can be shared by threads; initialize the lazy client once.
+        with self._client_lock:
+            if self._client is None:
+                self._client = httpx.Client(timeout=float(self.config.get("timeout_seconds", 180)),
+                                            follow_redirects=False)
         try:
             response = self._client.request(method, self.base_url + path, headers=headers, **kwargs)
         except httpx.TransportError as exc:

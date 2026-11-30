@@ -367,16 +367,18 @@ class Runner:
             executor = plan.get("executor_id", plan["model_id"])
             detail = f" | {executor} {plan['condition']} {plan['question_id']}"
         states = " ".join(f"{name}={counts[name]}" for name in
-                          ("succeeded", "failed", "blocked", "unscorable", "uncertain", "submitted") if counts[name])
+                          ("succeeded", "failed", "blocked", "unscorable", "uncertain", "submitted", "running") if counts[name])
         print(f"[HEERBench] {kind} {complete}/{sum(counts.values())} complete | {phase}{detail}"
               + (f" | {states}" if states else ""), file=sys.stderr, flush=True)
 
-    def step(self, kind: str = "generation", max_requests: int | None = None, *, model_ids=None, repetitions=None) -> dict:
+    def step(self, kind: str = "generation", max_requests: int | None = None, *, model_ids=None, repetitions=None, concurrency: int = 1) -> dict:
         """Resume once: collect completed batches, then dispatch dependency-ready work.
 
         Native batches return immediately. Invoke again after completion for the next wave.
         Standard requests run to the requested limit or completion. No hidden background process.
         """
+        if type(concurrency) is not int or concurrency < 1:
+            raise ValueError("concurrency must be a positive integer")
         with self.store.lock():
             if kind == "generation" and self.cfg.get("reused_generation_only"):
                 raise ValueError("This is a judge-development fork with fixed target responses. Target generation is disabled.")
@@ -400,6 +402,9 @@ class Runner:
                 if record["state"] == "running" and selected_record(record, model_ids, repetitions):
                     self.store.update(record["id"], "uncertain", error={"kind": "interrupted_request",
                         "message": "Provider may have completed the call. Inspect logs before explicit recovery."})
+            if concurrency > 1 and not self.cfg["is_mock"]:
+                self.store.event(None, "standard_concurrency", {"kind": kind, "max_concurrent_requests": concurrency,
+                                 "model_ids": sorted(model_ids) if model_ids is not None else None})
             self._progress(kind, "starting/resuming", model_ids=model_ids, repetitions=repetitions)
             self._collect(kind, model_ids, repetitions)
             count = 0
@@ -423,6 +428,10 @@ class Runner:
                     self._progress(kind, "batch submission recorded", model_ids=model_ids, repetitions=repetitions)
                 else:
                     standard = [r for r in ready if effective_transport(self.cfg, self.model(r["plan"])) == "standard"]
+                    if concurrency > 1:
+                        count += self._standard_parallel(standard[:remaining], kind, concurrency,
+                                                         model_ids=model_ids, repetitions=repetitions)
+                        continue
                     for record in standard[:remaining]:
                         req = self.request(record)
                         self._reserve(record, req, mode)
@@ -447,6 +456,92 @@ class Runner:
             self.store.export()
             self._progress(kind, "step finished", model_ids=model_ids, repetitions=repetitions)
             return self.status()
+
+    def _standard_parallel(self, records, kind, concurrency, *, model_ids=None, repetitions=None):
+        """Only HTTP inference runs in workers. The orchestrator owns all journal,
+        budget, request/dependency and result validation operations.
+
+        The caller supplies a dependency-ready snapshot; children are admitted by
+        ready() on the next pass, after their parents' results are committed.
+        Ctrl+C stops admission and drains calls already dispatched.
+        """
+        from collections import deque
+        from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
+        import signal
+        import threading
+
+        queue = deque(records)
+        active = {}
+        count = 0
+        pause_until = 0.0
+        interrupted = False
+        failure = None
+        old_handler = None
+
+        def stop(signum, frame):
+            nonlocal interrupted
+            interrupted = True
+
+        if threading.current_thread() is threading.main_thread():
+            old_handler = signal.signal(signal.SIGINT, stop)
+        try:
+            with ThreadPoolExecutor(max_workers=concurrency) as pool:
+                while active or (queue and not interrupted and failure is None):
+                    while (queue and len(active) < concurrency and not interrupted
+                           and failure is None and time.monotonic() >= pause_until):
+                        record = queue.popleft()
+                        try:
+                            req = self.request(record)
+                            provider = self.provider(record["plan"])
+                            self._reserve(record, req, "standard")
+                            self.store.update(record["id"], "running",
+                                              request=self.store.pack_request(req.to_dict()), attempt=True)
+                            future = pool.submit(provider.generate, req)
+                            active[future] = record
+                            count += 1
+                            self._progress(kind, "request started", record, model_ids=model_ids, repetitions=repetitions)
+                        except Exception as exc:
+                            # Drain already submitted requests before reporting an
+                            # admission error (e.g. exhausted budget).
+                            failure = exc
+                    if not active:
+                        if queue and not interrupted and failure is None:
+                            time.sleep(min(1.0, max(0.0, pause_until - time.monotonic())))
+                        continue
+                    done, _ = wait(active, timeout=1.0, return_when=FIRST_COMPLETED)
+                    for future in done:
+                        record = active.pop(future)
+                        try:
+                            try:
+                                response = future.result()
+                            except ProviderError as exc:
+                                state = self._failure(record, exc)
+                                if state == "pending" or exc.http_status == 429:
+                                    delay = max(exc.retry_after or 0, min(60, 2 ** self.store.get(record["id"])["attempts"]))
+                                    pause_until = max(pause_until, time.monotonic() + delay)
+                            else:
+                                self._finish(record, response)
+                                state = self.store.get(record["id"])["state"]
+                            self._progress(kind, "request " + state, record, model_ids=model_ids, repetitions=repetitions)
+                        except Exception as exc:
+                            # Leave a call with an uncommitted result running;
+                            # normal restart will mark it uncertain, never resend it.
+                            if failure is None:
+                                failure = exc
+                # The next ready() pass may retry a request from this group.
+                # Do not bypass the cooldown when the last active call fails.
+                while not interrupted and failure is None and time.monotonic() < pause_until:
+                    time.sleep(min(1.0, max(0.0, pause_until - time.monotonic())))
+                if interrupted or failure is not None:
+                    self.store.export()
+                if failure is not None:
+                    raise failure
+                if interrupted:
+                    raise KeyboardInterrupt
+        finally:
+            if old_handler is not None:
+                signal.signal(signal.SIGINT, old_handler)
+        return count
 
     def _mock(self, record):
         req = self.request(record)
