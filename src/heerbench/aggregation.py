@@ -394,7 +394,8 @@ def _merge_group(runs: list[dict], root: Path, bootstrap: int) -> dict:
 
 
 def consolidate_runs(root: str | Path, out: str | Path, *, all_runs: bool = True,
-                     study: str | None = None, bootstrap: int = 10000, plots: bool = False) -> dict:
+                     study: str | None = None, bootstrap: int = 10000, plots: bool = False,
+                     model_ids: set[str] | None = None) -> dict:
     """Write one report per compatible protocol, never pool mismatched settings.
 
     Mock runs and judge-development forks are excluded explicitly. Plans with no
@@ -420,6 +421,8 @@ def consolidate_runs(root: str | Path, out: str | Path, *, all_runs: bool = True
             reason = "judge_development_fork_not_new_generation"
         elif study is not None and _study_id(cfg) != study:
             reason = "different_study"
+        elif model_ids is not None and not model_ids.intersection(m["id"] for m in cfg["models"]):
+            reason = "different_model"
         if reason:
             excluded.append({"source_directory": str(path), "reason": reason})
             continue
@@ -429,6 +432,19 @@ def consolidate_runs(root: str | Path, out: str | Path, *, all_runs: bool = True
         if run["contains_mock_observations"]:
             excluded.append({"source_directory": str(path), "reason": "mock_observation_in_journal"})
             continue
+        if model_ids is not None:
+            # Filter the analysis view only, after validating the complete source.
+            run["plan"] = [p for p in run["plan"] if p["model_id"] in model_ids]
+            run["results"] = [r for r in run["results"] if r["model_id"] in model_ids]
+            run["model_specs"] = {k: v for k, v in run["model_specs"].items() if k in model_ids}
+            run["observed_model_identities"] = {k: v for k, v in run["observed_model_identities"].items() if k in model_ids}
+            identities = defaultdict(set)
+            for row in run["judges"]:
+                role = row["plan"].get("judge_role")
+                returned = (row["result"] or {}).get("model_returned")
+                if row["plan"]["model_id"] in model_ids and role in ("primary", "secondary") and returned:
+                    identities[role].add(returned)
+            run["observed_judge_identities"] = {k: sorted(v) for k, v in identities.items()}
         groups[run["compatibility_key"]].append(run)
     if not groups:
         raise ConsolidationError("No eligible non-mock generation runs match this selection")
@@ -440,6 +456,12 @@ def consolidate_runs(root: str | Path, out: str | Path, *, all_runs: bool = True
              "notes": ["Each group has identical dataset, task subset, prompt and judge settings.",
                        "Repetition IDs are preserved; planned failures and pending requests remain in denominators.",
                        "No scored answer is selected by quality, and no model/judge API is called."]}
+    if model_ids is not None:
+        index["selection"]["models"] = sorted(model_ids)
+        for group in merged:
+            group["report"]["metadata"]["analysis_model_filter"] = sorted(model_ids)
+            group["report"]["metadata"]["warnings"].append(
+                "Model-filtered view: source hashes refer to complete original segments. No source observations were rewritten.")
     for group in merged:
         dest = out / ("protocol_" + group["key"][:16])
         paths = write_report(group["report"], dest, plots=plots)

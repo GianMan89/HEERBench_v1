@@ -236,8 +236,9 @@ def test_missing_batch_parent_result_fails_it_and_blocks_e3_descendants(tmp_path
         runner.close()
 
 
-def test_non_native_endpoint_uses_standard_requests_and_actual_standard_prices(tmp_path, data, monkeypatch):
-    dest, backend, factory = run_fixture(tmp_path, data, monkeypatch, kind="openai_compatible")
+@pytest.mark.parametrize("kind", ["openai_compatible", "gemini"])
+def test_standard_endpoints_use_actual_standard_prices(tmp_path, data, monkeypatch, kind):
+    dest, backend, factory = run_fixture(tmp_path, data, monkeypatch, kind=kind)
     runner = Runner(dest, provider_factory=factory)
     try:
         assert runner.step()["generation"] == {"succeeded": 7}
@@ -261,5 +262,41 @@ def test_cost_cap_stops_before_any_http_submission(tmp_path, data, monkeypatch, 
         assert backend.calls == []
         assert runner.status()["generation"] == {"pending": 7}
         assert all(r["attempts"] == 0 for r in runner.store.rows())
+    finally:
+        runner.close()
+
+
+def test_existing_gemini_batch_survives_code_update_and_remaining_calls_are_sync(tmp_path, data, monkeypatch):
+    from heerbench.util import write_json
+    from heerbench.cost_estimation import execution_mode
+    dest, backend, factory = run_fixture(tmp_path, data, monkeypatch, kind="gemini")
+    manifest = json.loads((dest / "manifest.json").read_text())
+    manifest["software_sha256"] = "historical-code"
+    write_json(dest / "manifest.json", manifest)
+    frozen = {name: (dest / name).read_bytes() for name in ("manifest.json", "config.frozen.json", "plan.jsonl")}
+    runner = Runner(dest, provider_factory=factory)
+    try:
+        with runner.store.lock():
+            runner._submit(runner.ready("generation")[:2], "generation")
+        old_ids = {r["id"] for r in runner.store.rows() if r["state"] == "submitted"}
+        assert len(old_ids) == 2
+    finally:
+        runner.close()
+    backend.completed.add("batch-1")
+    runner = Runner(dest, provider_factory=factory)
+    try:
+        assert execution_mode(runner.cfg, runner.cfg["models"][0]) == "standard"
+        assert runner.step()["generation"] == {"succeeded": 7}
+        assert len(backend.batches) == 1
+        assert Counter(backend.calls)[("POST", "/responses")] == 5
+        for row in runner.store.rows():
+            expected = "batch" if row["id"] in old_ids else "standard"
+            assert row["result"]["execution_mode"] == expected
+            assert row["result"]["cost"]["execution_mode"] == expected
+            assert row["attempts"] == 1
+        calls = list(backend.calls)
+        assert runner.step()["generation"] == {"succeeded": 7}
+        assert backend.calls == calls
+        assert all((dest / name).read_bytes() == value for name, value in frozen.items())
     finally:
         runner.close()

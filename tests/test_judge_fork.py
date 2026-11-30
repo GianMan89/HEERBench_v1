@@ -114,8 +114,7 @@ class JudgeForkTests(unittest.TestCase):
         manifest = json.loads((self.source/'manifest.json').read_text())
         manifest['software_sha256'] = '0' * 64
         write_json(self.source/'manifest.json', manifest)
-        with self.assertRaises(ValueError):
-            load_run(self.source)
+        load_run(self.source)
         snapshots = {name:(self.source/name).read_bytes()
                      for name in ('manifest.json','config.frozen.json','plan.jsonl','journal.sqlite')}
         fork_judge_run(self.source, self.out, self.prompt)

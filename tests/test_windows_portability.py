@@ -150,7 +150,7 @@ def test_calibration_pool_reads_crlf_without_changing_the_old_run(tmp_path, monk
     assert hashlib.sha256(copied.read_bytes()).hexdigest() == blob_id
 
 
-def test_historical_study_discovery_is_read_only_but_execution_stays_frozen(tmp_path):
+def test_historical_study_can_resume_after_code_update(tmp_path):
     from test_study_calibration import _segment
     from heerbench.runner import load_run
     import json
@@ -165,8 +165,8 @@ def test_historical_study_discovery_is_read_only_but_execution_stays_frozen(tmp_
     before = manifest_path.read_bytes()
     assert study_segments(study.parent, study.name) == [str(source)]
     assert manifest_path.read_bytes() == before
-    with pytest.raises(ValueError, match="code changed"):
-        load_run(source)
+    load_run(source)
+    assert manifest_path.read_bytes() == before
 
 
 def test_request_progress_preserves_stdout_and_keeps_content_private(tmp_path, monkeypatch, capsys):

@@ -17,7 +17,7 @@ from .dataset import Dataset
 from .prompts import build_generation_request
 from .providers import BatchHandle, GenerationRequest, GenerationResponse, ProviderError, TokenUsage, build_provider
 from .store import Store
-from .util import canonical, digest, estimated_tokens, project_root, read_jsonl, token_upper_bound, write_json, software_fingerprint
+from .util import canonical, digest, estimated_tokens, project_root, read_jsonl, token_upper_bound, write_json
 
 
 def load_run(root: str | Path, *, read_only_generation_source: bool = False):
@@ -26,8 +26,8 @@ def load_run(root: str | Path, *, read_only_generation_source: bool = False):
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     if digest(cfg) != manifest["config_sha256"]:
         raise ValueError("Frozen configuration was edited. Create a new run for protocol changes.")
-    if not read_only_generation_source and manifest.get("software_sha256") != software_fingerprint():
-        raise ValueError("Experiment code changed after planning. Use the original code revision to resume.")
+    # Code revisions are provenance, not a resume gate. Keep the actual
+    # experimental inputs and existing request identities unchanged.
     path = Path(cfg["dataset"])
     if not path.exists():
         path = project_root() / "data/heerbench_v1"
@@ -70,7 +70,10 @@ def context_check(request: GenerationRequest, model: dict) -> dict:
 
 def effective_transport(cfg: dict, model: dict) -> str:
     requested = cfg["execution"]["transport"]
-    native = model.get("kind") in {"openai_responses", "anthropic", "gemini"}
+    # Google batch quotas and queue delays: use standard HTTP for new Gemini
+    # calls, including pending requests in older plans. Existing batches are
+    # still collected by _collect, with their original transport and pricing.
+    native = model.get("kind") in {"openai_responses", "anthropic"}
     return "batch" if requested == "batch" and native else "standard"
 
 
@@ -127,7 +130,7 @@ def preflight(root: str | Path, check_credentials: bool = False, model_ids=None)
         if any(not c.get("fits_byte_bound") for c in contexts):
             warnings.append("Some prompts fit only an estimate. Use a frozen local tokenizer for tighter admission checks.")
         if effective_transport(cfg, model) == "standard" and cfg["execution"]["transport"] == "batch":
-            warnings.append("This endpoint uses standard requests and standard pricing; native batch is unavailable.")
+            warnings.append("This endpoint uses standard requests and standard pricing; batch dispatch is not used.")
         if model.get("weight_revision") in {None, "unknown", "provider_managed", "provider_managed_preview"}:
             warnings.append("Weight revision is not independently pinned; retain returned identities and run dates.")
         reports.append({"model_id": model["id"], "ready": not problems,
@@ -183,7 +186,7 @@ def estimate_run(root: str | Path, expected_output_tokens: int = 1000) -> dict:
                         "conservative_reservation_usd": str(upper) if upper_complete else None,
                         "pricing_complete": complete})
     result = {"models": reports, "expected_output_tokens_per_answer": expected_output_tokens,
-              "assumptions": ["Estimated input tokens, no cache hits, native batch only where supported.",
+              "assumptions": ["Estimated input tokens, no cache hits. New Google/Gemini calls use standard pricing; OpenAI and Anthropic can use batch pricing.",
                               "Every configured cache breakpoint is assumed to miss and write its prefix at the stated TTL rate.",
                               "References substitute for unknown generated parents in the planning estimate.",
                               "Output includes billed reasoning where the provider reports it.",

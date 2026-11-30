@@ -56,9 +56,8 @@ def fork_judge_run(source: str | Path, out: str | Path,
     system = prompt_file.read_text(encoding='utf-8')
     if not system.strip():
         raise ValueError('Judge instructions may not be empty')
-    # A new judge revision may read a historical generation snapshot, but never
-    # resume it under a different software hash. load_run still verifies the
-    # exact corpus fingerprint, frozen configuration and plan hashes.
+    # A new judge revision may read a historical generation snapshot.
+    # load_run verifies the actual corpus, configuration and plan.
     _, source_cfg, dataset, plan = load_run(source, read_only_generation_source=True)
     from .aggregation import _validate_plan_scope
     _validate_plan_scope(plan, source_cfg, dataset)

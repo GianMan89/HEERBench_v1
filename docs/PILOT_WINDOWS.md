@@ -2,7 +2,7 @@
 
 Open PowerShell in the `HEERBench` directory extracted into a new project folder. The commands below use the virtual-environment executable directly, so PowerShell activation policy does not affect them. Existing experiment folders remain untouched.
 
-If you have already completed the v1.0.1 pilot and expert worksheet, **do not rerun them**. Apply the replacement-file patch in your existing repository and follow [JUDGE_RESTART.md](JUDGE_RESTART.md) to fork only the calibration. For a fresh installation, use the steps below. Existing runs cannot be resumed under changed code hashes; keep them archived.
+If you have already completed the v1.0.1 pilot and expert worksheet, **do not rerun them**. Apply the replacement-file patch in your existing repository and follow [JUDGE_RESTART.md](JUDGE_RESTART.md) to fork only the calibration. For a fresh installation, use the steps below. Maintenance changes no longer block resumption based on the code hash. Keep scientific settings and the original run records unchanged.
 
 ## 1. Install and validate
 

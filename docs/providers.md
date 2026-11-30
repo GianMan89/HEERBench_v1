@@ -51,7 +51,7 @@ reported from observed usage rather than assumed in the results.
 | --- | --- | --- |
 | OpenAI Responses | Configured explicit prefix breakpoint or implicit mode, with separate read and lifetime-specific write accounting | Files upload and `/batches` for `/v1/responses` |
 | Anthropic Messages | Explicit scenario-block breakpoint, with 5-minute or 1-hour TTL and separate read/write accounting | `/messages/batches` |
-| Gemini | Implicit prefix caching, with cached tokens included in total prompt usage | Inline `batchGenerateContent` |
+| Gemini | Implicit prefix caching, with cached tokens included in total prompt usage | Existing inline batches can be collected; new calls use standard transport |
 | OpenAI-compatible chat through OpenRouter | Stable prefix order and reported cache usage | Standard requests only |
 
 These are implemented adapter capabilities. Their provider references are retained
@@ -72,7 +72,7 @@ synchronous and native-batch request builders carry the breakpoint. Judge
 requests are grouped by scenario after secondary sample selection. Batch order,
 concurrency and cache expiry can still cause misses; no hit rate is promised.
 
-`main.yaml`, `frontier.yaml` and `pilot.yaml` request native batching where implemented. OpenRouter profiles retain standard execution and standard prices. Batches contain only ready dependency nodes. Later E3 tasks
+`main.yaml`, `frontier.yaml` and `pilot.yaml` use native batching for OpenAI and Anthropic when batch transport is selected. Google/Gemini and OpenRouter use standard execution and standard prices. Existing Gemini batches are still collected using their original handles, with either `JOB_STATE_*` or `BATCH_STATE_*` provider states. Batches contain only ready dependency nodes. Later E3 tasks
 wait for their required generated parents. Native batch handles, request IDs and
 collection results are retained. OpenAI and Anthropic results are matched by
 custom IDs. Gemini uses returned keys or its ordered inline response only when

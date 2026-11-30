@@ -96,6 +96,7 @@ def parser():
     report.add_argument('--all-runs', action='store_true')
     report.add_argument('--runs-root', type=Path, default=Path('runs'))
     report.add_argument('--study')
+    report.add_argument('--models', nargs='+', help='Report only these target models')
     report.add_argument('--out', required=True, type=Path)
     report.add_argument('--bootstrap', type=int, default=10000)
     report.add_argument('--plots', action='store_true')
@@ -256,8 +257,9 @@ def main(argv=None):
             from .aggregation import consolidate_runs
             if not args.all_runs and not args.study:
                 raise ValueError('Choose --all-runs or --study to define the report scope')
+            ids = set(resolve_model_ids(load_catalog(), args.models)) if args.models else None
             result = consolidate_runs(args.runs_root, args.out, all_runs=args.all_runs,
-                study=args.study, bootstrap=args.bootstrap, plots=args.plots)
+                study=args.study, bootstrap=args.bootstrap, plots=args.plots, model_ids=ids)
         elif args.command in {'preflight','estimate','status','judge','judge-prepare','calibration-prepare'}:
             paths, ids = _paths(args)
             if args.command == 'preflight':

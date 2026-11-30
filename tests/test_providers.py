@@ -212,13 +212,17 @@ class ProviderContracts(unittest.TestCase):
         self.assertEqual(provider.collect_batch(handle, {req.request_id: req})[0]["response"].text, "ok")
 
     def test_gemini_batch_handles_native_nested_inline_output_and_metadata(self):
+        self._check_gemini_batch_state("JOB_STATE_SUCCEEDED")
+        self._check_gemini_batch_state("BATCH_STATE_SUCCEEDED")
+
+    def _check_gemini_batch_state(self, state):
         sent = {}
         def handler(req):
             if req.method == "POST":
                 sent.update(json.loads(req.content))
                 return httpx.Response(200, json={"name": "batches/one"})
             entries = sent["batch"]["inputConfig"]["requests"]["requests"]
-            return httpx.Response(200, json={"done": True, "metadata": {"state": "JOB_STATE_SUCCEEDED"},
+            return httpx.Response(200, json={"done": True, "metadata": {"state": state},
                 "response": {"inlinedResponses": {"inlinedResponses": [
                     {"metadata": entries[1]["metadata"], "error": {"code": 13}},
                     {"metadata": entries[0]["metadata"], "response": gem_response()}]}}})

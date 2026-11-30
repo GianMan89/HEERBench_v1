@@ -111,6 +111,9 @@ class GeminiProvider(Provider):
         mapping = {"JOB_STATE_PENDING": "queued", "JOB_STATE_RUNNING": "running",
                    "JOB_STATE_SUCCEEDED": "completed", "JOB_STATE_FAILED": "failed",
                    "JOB_STATE_CANCELLED": "cancelled", "JOB_STATE_EXPIRED": "expired"}
+        # Both state prefixes occur in Google operation responses.
+        if isinstance(state, str) and state.startswith("BATCH_STATE_"):
+            state = "JOB_STATE_" + state.removeprefix("BATCH_STATE_")
         if state not in mapping:
             if raw.get("done") is False:
                 state = "JOB_STATE_RUNNING"

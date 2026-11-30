@@ -19,8 +19,8 @@ from .util import estimated_tokens
 
 def execution_mode(cfg: Mapping[str, Any], model: Mapping[str, Any]) -> str:
     """Match the runner's native-batch capability, without inventing discounts."""
-    native = model.get("kind") in {"openai_responses", "anthropic", "gemini"}
-    return "batch" if cfg.get("execution", {}).get("transport") == "batch" and native else "standard"
+    from .runner import effective_transport
+    return effective_transport(cfg, model)
 
 
 def _cache_writes(request: GenerationRequest, model: Mapping[str, Any],

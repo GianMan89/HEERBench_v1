@@ -176,10 +176,9 @@ before continuing the dependency graph, so resuming a run does not rerun success
 generation requests.
 
 Collection may proceed in immutable study segments, adding selected models or
-global repetition identifiers later. The default main configuration requests native
-batch execution where implemented, while the pilot uses synchronous execution.
-Compatible endpoints without a native batch API use synchronous calls at standard
-rates. Within a study, preceding analytical outputs always come from the same
+global repetition identifiers later. The main configuration requests native batch execution for OpenAI and Anthropic.
+Google/Gemini and OpenRouter use synchronous calls at standard rates. Existing
+Google batch responses remain collectable without changing the planned requests. Within a study, preceding analytical outputs always come from the same
 model and global repetition. Study names do not override scientific compatibility.
 Combined reporting verifies the complete declared task set and frozen deployment,
 prompt, corpus and judge settings. See [incremental reporting](incremental_reporting.md).

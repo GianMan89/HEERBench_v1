@@ -124,7 +124,7 @@ The study can be built one model at a time. `--repetitions` means the desired **
 
 Alternatively select `--group default` or `--group frontier`. `configs/frontier.yaml` is also provided. A later call with `--models gpt6_astra --repetitions 3` adds that model to the same study. The corpus, prompts, conditions and an existing model's deployment must remain unchanged. Repetition totals can be increased explicitly.
 
-The main configuration uses native batch execution where supported. Batch commands can return while jobs are still pending. Repeat the same command to collect completed jobs and advance dependent waves. Other endpoints run synchronously without an assumed batch discount. `status` shows jobs and request states.
+The main configuration uses native batch execution for OpenAI and Anthropic. Google/Gemini and OpenRouter run synchronously at standard rates. Existing Gemini batches remain collectable with the same run command. Batch commands can return while jobs are still pending; repeat the command to collect completed jobs and advance dependent waves. `status` shows jobs and request states.
 
 Once the selected target generations are complete and the judge has a recorded held-out acceptance:
 
@@ -133,11 +133,11 @@ Once the selected target generations are complete and the judge has a recorded h
 .\.venv\Scripts\python.exe -m heerbench report --study conference_v103 --out reports/conference_v103 --plots
 ```
 
-Omit `--models` to score all completed study segments. The report includes condition contrasts, coverage, shared-chain outcomes and separate MA-derived/German-source summaries. The primary aggregate gives scenarios equal weight. One German scenario is not a sample for national doctrinal comparisons.
+For an individual model report, add `--models qwen35_9b` to the report command. Omit `--models` to report the entire study. The report includes condition contrasts, coverage, shared-chain outcomes and separate MA-derived/German-source summaries. The primary aggregate gives scenarios equal weight. One German scenario is not a sample for national doctrinal comparisons.
 
 ## Records and failure handling
 
-Each segment freezes the corpus/software/configuration hashes and complete request plan. Records retain exact prompt components, parent question/response IDs, raw returned answers, provider metadata, usage, costs, latency, output flags, judge results and attempt histories. `generation.jsonl` and `judgements.jsonl` are readable exports; `journal.sqlite` and content-addressed `blobs/` retain the underlying records.
+Each segment retains the corpus/configuration hashes, complete request plan and planning-time software hash. Code updates do not prevent resuming an existing plan; do not alter the actual scientific settings or existing results. Records retain exact prompt components, parent question/response IDs, raw returned answers, provider metadata, usage, costs, latency, output flags, judge results and attempt histories. `generation.jsonl` and `judgements.jsonl` are readable exports; `journal.sqlite` and content-addressed `blobs/` retain the underlying records.
 
 Judge requests cache the shared complete scenario documents before the changing answer and rubric. OpenAI uses a 30-minute cache and Anthropic a one-hour cache. Requests are grouped by scenario, but actual cache hits depend on the provider, timing and batch execution. Forecasts assume misses and include applicable write charges; observed usage records reads and writes. Full source information is retained.
 

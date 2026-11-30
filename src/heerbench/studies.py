@@ -168,7 +168,7 @@ def study_segments(runs_root: str | Path, study: str, models: list[str] | None =
     if not (root / "study.json").exists():
         raise ValueError("Unknown study " + study)
     selected = []
-    # Discovery is read-only; execution still enforces the exact code hash.
+    # Discovery is read-only. Scientific configuration and plan checks still apply.
     # Completed historical segments can be pooled for new judge calibration.
     for folder, cfg, _ in _segment_configs(root, historical=True):
         if models is None or set(models) & {m["id"] for m in cfg["models"]}:

@@ -30,3 +30,9 @@
 - Scenario and source-subset reporting, complete request/attempt logging, and at most three automatic judge attempts.
 - Consolidated installation, protocol, dataset and reviewer documentation; credential-safe packaging and offline verification.
 - The historical teaching manual is cited but not bundled. Experimental identity is computed from the loaded corpus; no repository-wide checksum inventories are required.
+
+## In-place maintenance update
+
+- Remove the software-hash resume gate. Preserve the original manifests, scientific configuration, plans, approvals and recorded results.
+- Use synchronous Google/Gemini calls for all new requests. Collect existing Gemini batches with both provider state prefixes.
+- Add `report --models` for individual-model reports; use the same CLI and study directories.

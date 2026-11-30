@@ -326,3 +326,24 @@ def test_unaccepted_heldout_metrics_remain_provisional_and_unsupported_approval_
     write_json(run / "judge_approval.json", {"fixture": "Unsupported claim"})
     with pytest.raises(ConsolidationError, match="Incomplete judge acceptance"):
         consolidate_runs(run, tmp_path / "invalid", bootstrap=0)
+
+
+def test_model_filter_preserves_scores_pending_denominator_and_source(tmp_path, dataset):
+    runs = tmp_path / "runs"
+    cfg = config(dataset)
+    other = config(dataset, "fixture-m2")
+    cfg["models"] += other["models"]
+    cfg["model_repetition_ids"].update(other["model_repetition_ids"])
+    source, plan = make_run(runs, "multi", dataset, cfg, complete=3, fail=1)
+    accept_fixture_judge(source, dataset, 1)
+    before = {name: (source / name).read_bytes() for name in
+              ("journal.sqlite", "manifest.json", "config.frozen.json", "plan.jsonl", "judge_approval.json")}
+    full = report_for(consolidate_runs(runs, tmp_path / "full", bootstrap=0))
+    result = consolidate_runs(runs, tmp_path / "filtered", study="paper", bootstrap=0,
+                              model_ids={"fixture-m1"})
+    report = report_for(result)
+    assert result["groups"][0]["models"] == ["fixture-m1"]
+    assert result["groups"][0]["planned_requests"] == sum(p["model_id"] == "fixture-m1" for p in plan)
+    assert report["question_scores"] == [r for r in full["question_scores"] if r["model_id"] == "fixture-m1"]
+    assert report["judge_validated_for_publication"] is True
+    assert all((source / name).read_bytes() == value for name, value in before.items())

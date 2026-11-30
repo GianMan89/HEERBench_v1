@@ -8,7 +8,9 @@ snapshot, output caps, inference parameters, selection seed, request order and
 explicit repetition IDs. The manifest records the source-code hash, Python
 version and platform. The corpus fingerprint is computed from the loaded experimental data, not from a repository-wide checksum list. Documentation, original PDF assets and publication metadata do not affect it. The structural validator and frozen plan checks run before execution.
 A resume uses its existing configuration and rejects changes to the frozen
-scientific inputs. API key values are never frozen.
+scientific inputs. The planning-time software hash is provenance only, not a
+resume gate. Google/Gemini now defaults to synchronous requests; old batch
+responses retain their original execution mode and cost. API key values are never frozen.
 
 Use `pilot_v1` for the fresh two-model, one-repetition pilot and `conference_v1`
 for the main collection. Both main model pools use the same three-repetition
