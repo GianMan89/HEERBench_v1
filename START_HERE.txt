@@ -1,0 +1,1 @@
+Read docs/POST_GENERATION_WORKFLOW.md. Start with finish_luna.ps1 -Step status, cancel, prepare, run, report. The transport_patch folder contains the earlier four-file patch for installations missing those CLI options. The additional scripts reuse saved answers. No live calls have been made for this package.
