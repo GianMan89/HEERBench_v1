@@ -477,7 +477,7 @@ def estimate(items_file, config_file, judge_id, subset=None, expected_output_tok
 
 
 def run_judge(items_file, config_file, judge_id, out, *, concurrency=3, max_items=None,
-              subset=None, retry_failed=False, retry_uncertain=False, replicate=1):
+              subset=None, retry_failed=False, retry_uncertain=False, replicate=1, reset_failed=False):
     if concurrency < 1 or replicate < 1 or (max_items is not None and max_items < 1):
         raise ValueError("Concurrency, repetitions and item limits must be positive.")
     items = [x for x in _iter_rows(items_file) if _in_subset(x, subset)]
@@ -501,6 +501,7 @@ def run_judge(items_file, config_file, judge_id, out, *, concurrency=3, max_item
         history = _history(events_path)
         answers = {r["item_id"]: r for r in _history(answer_path)}
         starts, finishes = Counter(), Counter()
+        reset_ids = set()
         for event in history:
             if event["event"] == "started": starts[event["item_id"]] += 1
             elif event["event"] == "finished":
@@ -509,6 +510,11 @@ def run_judge(items_file, config_file, judge_id, out, *, concurrency=3, max_item
                 # interruption happened before the convenience answers file.
                 if event.get("result"):
                     answers[event["item_id"]] = event["result"]
+            elif event["event"] == "reset_failed":
+                iid = event["item_id"]
+                starts[iid] = finishes[iid] = 0
+                reset_ids.add(iid)
+                answers[iid] = event["result"]
         for item_id in starts:
             if starts[item_id] > finishes[item_id]:
                 row = {"item_id": item_id, "judge_id": effective_id, "status": "uncertain",
@@ -520,6 +526,31 @@ def run_judge(items_file, config_file, judge_id, out, *, concurrency=3, max_item
                 for n in range(finishes[item_id], starts[item_id]):
                     _append(events_path, {"event": "finished", "item_id": item_id,
                         "attempt": n + 1, "time": _now(), "result": row})
+        # One explicit technical recovery pass per failed item. Keep the old
+        # attempt events (including cost) but restart the active attempt budget.
+        if reset_failed:
+            n_reset = 0
+            for item in items:
+                iid = item["item_id"]
+                old = answers.get(iid, {})
+                if (item["generation_state"] != "succeeded" or
+                        old.get("status") != "failed" or iid in reset_ids):
+                    continue
+                if old.get("judgement") is not None:
+                    raise ValueError(f"Failed item has a stored judgement: {iid}")
+                row = {"item_id": iid, "judge_id": effective_id,
+                       "status": "pending", "attempts": 0, "time": _now()}
+                _append(events_path, {"event": "reset_failed", "item_id": iid,
+                        "judge_id": effective_id, "time": _now(),
+                        "previous_attempts": starts[iid],
+                        "reason": "Explicit technical recovery; fresh attempt budget",
+                        "result": row})
+                _append(answer_path, row)
+                starts[iid] = finishes[iid] = 0
+                reset_ids.add(iid)
+                answers[iid] = row
+                n_reset += 1
+            print(f"Requeued failed judgements: {n_reset}", flush=True)
         pending = []
         for item in items:
             iid = item["item_id"]
@@ -677,6 +708,8 @@ def main(argv=None):
     p.add_argument("--max-items", type=int)
     p.add_argument("--replicate", type=int, default=1)
     p.add_argument("--retry-failed", action="store_true")
+    p.add_argument("--reset-failed", action="store_true",
+                   help="Once per failed item, grant three fresh attempts in the existing output. Preserve past attempt/cost records; do not reset valid or uncertain judgements.")
     p.add_argument("--retry-uncertain", action="store_true")
     p = sub.add_parser("estimate")
     p.add_argument("--items", required=True)
@@ -704,7 +737,7 @@ def main(argv=None):
     else:
         result = run_judge(args.items, args.config, args.judge, args.out, concurrency=args.concurrency,
             max_items=args.max_items, subset=args.subset, retry_failed=args.retry_failed,
-            retry_uncertain=args.retry_uncertain, replicate=args.replicate)
+            retry_uncertain=args.retry_uncertain, replicate=args.replicate, reset_failed=args.reset_failed)
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
