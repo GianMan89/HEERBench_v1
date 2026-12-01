@@ -1,0 +1,32 @@
+{
+  "expected_per_arm": 74,
+  "counts": {
+    "no_umt": {
+      "E1": 34,
+      "E2": 20,
+      "E3": 20
+    },
+    "umt": {
+      "E1": 34,
+      "E2": 20,
+      "E3": 20
+    }
+  },
+  "matched_pairs": 74,
+  "missing": [],
+  "empty": [],
+  "duplicate_observation_keys": [],
+  "potential_duplicate_export": [
+    {
+      "arm": "no_umt",
+      "condition": "E3",
+      "questions": [
+        "HB-C11-B009",
+        "HB-C11-F009"
+      ],
+      "exact_text_match": true,
+      "handling": "Preserved both, flag for sensitivity analysis."
+    }
+  ],
+  "validation_scope": "Archive integrity, expected filenames and condition coverage, nonempty UTF-8 text, duplicate text screening and importer prompt-marker screening. No source verification or factual assessment."
+}

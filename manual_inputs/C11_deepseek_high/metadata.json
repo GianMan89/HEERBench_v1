@@ -1,0 +1,39 @@
+{
+  "model_id": "deepseek_v4_flash",
+  "reasoning_effort": "high",
+  "setting_basis": "User-reported: DeepSeek V4 Flash, high reasoning in both arms; UMT supplied directly in the prompt in the UMT arm. No further execution metadata available.",
+  "provider": null,
+  "exact_model_requested": null,
+  "model_version_returned": null,
+  "precision": null,
+  "temperature": null,
+  "top_p": null,
+  "max_output_tokens": null,
+  "reasoning_budget_if_separate": null,
+  "tools_or_retrieval": null,
+  "run_dates": {
+    "no_umt": null,
+    "umt": null
+  },
+  "repetitions_per_arm": 1,
+  "scenario_packet_matches_heerbench": null,
+  "same_question_and_system_prompts_except_umt": null,
+  "same_inference_settings_except_umt": null,
+  "umt_version_or_filename": null,
+  "umt_given_directly_in_prompt": true,
+  "umt_contains_benchmark_answers_or_solution_material": null,
+  "condition_inputs_verified": {
+    "E1": null,
+    "E2": null,
+    "E3": null
+  },
+  "raw_prompts_preserved_at": null,
+  "protocol_deviations": [
+    "Potential export anomaly: identical answer text for no_umt E3 HB-C11-B009 and HB-C11-F009; original assignment not independently verified."
+  ],
+  "notes": "One exported observation per question/condition/arm; actual number of generations or retries unknown. No additional UMT in no_umt arm as reported by user. The scenario packet, prompts, E2/E3 parent inputs and identical settings beyond the reported model and reasoning are unverified. Exact UMT version and possible overlap with reference solutions unknown. Duplicate answer text in no_umt/E3/HB-C11-B009.txt and no_umt/E3/HB-C11-F009.txt; both preserved as supplied; possible export duplication, neither observation independently verified. Interpret results as a paired case comparison; inspect sensitivity excluding these two pairs. No UMT document included.",
+  "source_archives": {
+    "no_umt": "Answers without any Material-2.zip",
+    "umt": "Answers with UMT.zip"
+  }
+}
