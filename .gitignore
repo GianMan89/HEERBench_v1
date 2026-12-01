@@ -23,6 +23,7 @@ studies/
 reports/
 
 excluded_runs/
+judge_extras/
 
 # Historical teaching manual is cited, not distributed.
 Unterrichtsmappe_Taktik.pdf
