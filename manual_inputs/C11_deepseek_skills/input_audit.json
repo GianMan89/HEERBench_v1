@@ -1,0 +1,37 @@
+{
+  "answers": 74,
+  "unique_questions": 34,
+  "by_condition": {
+    "E1": 34,
+    "E2": 20,
+    "E3": 20
+  },
+  "by_stage_condition": {
+    "A/E1": 14,
+    "B/E1": 11,
+    "F/E1": 9,
+    "B/E2": 11,
+    "F/E2": 9,
+    "B/E3": 11,
+    "F/E3": 9
+  },
+  "missing_keys": [],
+  "empty_answers": [],
+  "duplicate_keys": [],
+  "duplicate_text_groups": [
+    [
+      [
+        "HB-C11-B002",
+        "E1"
+      ],
+      [
+        "HB-C11-B003",
+        "E1"
+      ]
+    ]
+  ],
+  "matches_skill_run_mapping": true,
+  "matches_previous_no_umt_and_umt_keys": true,
+  "actual_inference_metadata_verified": false,
+  "handling": "Preserve every original answer; sensitivity report excludes both suspect skills keys and both prior no-UMT suspect keys symmetrically."
+}
